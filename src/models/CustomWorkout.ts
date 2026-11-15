@@ -64,5 +64,21 @@ export interface CustomWorkoutResult {
   rounds: number | null;
   restSeconds: number | null;
   totalReps: number | null;
-  exerciseBreakdown: { name: string; totalReps: number }[] | null;
+  exerciseBreakdown: CustomWorkoutBreakdownEntry[] | null;
+}
+
+/**
+ * One movement of a completed Custom Workout, snapshotted at completion.
+ * `name`/`totalReps` exist on every row since migration12. Correction
+ * Sprint 3 adds the Exercise Library id and the load actually lifted, so
+ * the run can count toward exercise statistics and training volume
+ * without re-deriving anything later. Rows saved before that have only
+ * name/totalReps; customWorkoutStats.ts reads those from the result's own
+ * weight and bell count instead — the stored JSON is never rewritten.
+ */
+export interface CustomWorkoutBreakdownEntry {
+  name: string;
+  totalReps: number;
+  exerciseId?: string;
+  volumeKg?: number;
 }

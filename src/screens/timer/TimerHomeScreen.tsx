@@ -1,138 +1,110 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { TimerStackParamList } from '../../navigation/types';
-import { Header, Button, GlassCard } from '../../components/core';
+import { Header, Button, AppBackground, ConfirmDialog } from '../../components/core';
+import { EquipmentIcon } from '../../components/monster/EquipmentIcon';
 import { useAppStore } from '../../store';
 import { TimerPreset } from '../../models';
-import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { formatCount } from '../../utils/countFormat';
+import { formatWeightPair } from '../../utils/weight';
+import { colors, fontFamily, fontSize, radii, spacing } from '../../theme';
 
 type Props = NativeStackScreenProps<TimerStackParamList, 'TimerHome'>;
 
-function totalRounds(preset: TimerPreset): number {
-  return preset.rounds.length;
-}
+type PendingDelete = { kind: 'timer' | 'workout'; id: string; name: string };
 
+/**
+ * Timer tab home: Stopwatch, the player's own Custom Workouts, and their
+ * interval Timers. Built-in presets (content/timers/builtin-presets.json)
+ * are still not listed here (Task 6).
+ *
+ * Correction Sprint 3: deletes confirm with the in-app ConfirmDialog —
+ * Alert.alert is an empty function on the web build, so the trash buttons
+ * did nothing in the PWA — and the sections share one row style.
+ */
 export function TimerHomeScreen({ navigation }: Props) {
   const userPresets = useAppStore((state) => state.userTimerPresets);
   const deleteTimerPreset = useAppStore((state) => state.deleteTimerPreset);
   const userCustomWorkouts = useAppStore((state) => state.userCustomWorkouts);
   const deleteCustomWorkout = useAppStore((state) => state.deleteCustomWorkout);
-  // Task 6 (Timer cleanup): built-in presets (GS 10', EMOM, etc.) are no
-  // longer shown on this screen — the screen should start empty except
-  // for "New Timer". contentEngine.getBuiltInTimerPresets() and the
-  // underlying content/timers/builtin-presets.json are untouched; nothing
-  // here reads them anymore, but they still exist for a future screen
-  // (e.g. editable campaign-workout timers) to reuse.
+  const unitPreference = useAppStore((state) => state.settings?.unitPreference ?? 'kg');
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
 
-  const confirmDeletePreset = (preset: TimerPreset) => {
-    Alert.alert(
-      'Delete Timer?',
-      `"${preset.name}" will be permanently removed. This cannot be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => deleteTimerPreset(preset.id),
-        },
-      ]
-    );
-  };
-
-  const confirmDeleteCustomWorkout = (workout: { id: string; name: string }) => {
-    Alert.alert(
-      'Delete Workout?',
-      `"${workout.name}" will be permanently removed. This cannot be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => deleteCustomWorkout(workout.id) },
-      ]
-    );
+  const confirmDelete = async () => {
+    const target = pendingDelete;
+    setPendingDelete(null);
+    if (!target) return;
+    if (target.kind === 'timer') await deleteTimerPreset(target.id);
+    else await deleteCustomWorkout(target.id);
   };
 
   return (
-    <View style={styles.container}>
+    <AppBackground style={styles.container}>
       <Header title="Timer" />
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Stopwatch: a live tool, not a saved-preset list like the two
-            sections below — one entry point is enough, no "your
-            stopwatches" list to maintain. Kept small/compact per its own
-            requirement ("should take minimal space"), sitting above
-            everything else since it needs no setup to use. */}
+        {/* Stopwatch: a live tool needing no setup — one compact entry. */}
         <Pressable
           onPress={() => navigation.navigate('Stopwatch')}
-          style={({ pressed }) => [styles.stopwatchRow, pressed && styles.presetRowPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Stopwatch"
+          style={({ pressed }) => [styles.stopwatchRow, pressed && styles.rowPressed]}
         >
           <Ionicons name="stopwatch-outline" size={24} color={colors.ember.base} />
-          <Text style={styles.stopwatchLabel}>Stopwatch</Text>
-          <Ionicons name="chevron-forward" size={20} color={colors.text.muted} />
+          <View style={styles.rowInfo}>
+            <Text style={styles.rowName}>Stopwatch</Text>
+            <Text style={styles.rowMeta}>10-second countdown, laps, notes</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.bronze.base} />
         </Pressable>
 
-        {userPresets.length > 0 ? (
-          <>
-            <Text style={[styles.sectionLabel, styles.customLabel]}>Your Timers</Text>
-            {userPresets.map((preset) => (
-              <Pressable
-                key={preset.id}
-                onPress={() =>
-                  navigation.navigate('TimerRun', { presetId: preset.id, isBuiltIn: false })
-                }
-                style={({ pressed }) => [styles.presetRow, pressed && styles.presetRowPressed]}
-              >
-                <View style={styles.presetInfo}>
-                  <Text style={styles.presetName}>{preset.name}</Text>
-                  <Text style={styles.presetMeta}>{totalRounds(preset)} rounds</Text>
-                </View>
-                <Pressable
-                  onPress={() => confirmDeletePreset(preset)}
-                  hitSlop={8}
-                  style={styles.deleteButton}
-                >
-                  <Ionicons name="trash-outline" size={20} color={colors.text.muted} />
-                </Pressable>
-                <Ionicons name="play-circle" size={28} color={colors.ember.base} />
-              </Pressable>
-            ))}
-          </>
-        ) : null}
-
-        {/* Custom Workout Builder — same row/list pattern as "Your Timers"
-            just above, deliberately not a redesign of this screen. These
-            are user-authored workouts (no monster/campaign identity),
-            separate from Timer presets. */}
-        <Text style={[styles.sectionLabel, styles.customLabel]}>My Workouts</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionLabel}>Custom Workouts</Text>
+        </View>
+        <Text style={styles.sectionCaption}>Completed workouts count in your Journal statistics.</Text>
         {userCustomWorkouts.length === 0 ? (
-          <Text style={styles.emptyWorkoutsHint}>No custom workouts yet.</Text>
+          <Text style={styles.emptyHint}>No custom workouts yet. Build your own rounds from the Exercise Library.</Text>
         ) : (
           userCustomWorkouts.map((workout) => (
             <Pressable
               key={workout.id}
               onPress={() => navigation.navigate('CustomWorkoutSession', { customWorkoutId: workout.id })}
-              style={({ pressed }) => [styles.presetRow, pressed && styles.presetRowPressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`Start ${workout.name}`}
+              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
             >
-              <View style={styles.presetInfo}>
-                <Text style={styles.presetName}>{workout.name}</Text>
-                <Text style={styles.presetMeta}>
-                  {workout.exercises.length} exercises · {workout.rounds} rounds
+              <View style={styles.rowInfo}>
+                <Text style={styles.rowName} numberOfLines={2}>{workout.name}</Text>
+                <View style={styles.rowMetaLine}>
+                  <EquipmentIcon rule={{ kind: 'fixed', gearCount: workout.gearCount }} variant="inline" />
+                  <Text style={styles.rowMeta}>
+                    {formatWeightPair(workout.weightKg, workout.gearCount === 2 ? workout.weightBKg ?? workout.weightKg : null, unitPreference)}
+                  </Text>
+                </View>
+                <Text style={styles.rowMeta}>
+                  {formatCount(workout.exercises.length, 'exercise')} · {formatCount(workout.rounds, 'round')}
                 </Text>
               </View>
               <Pressable
                 onPress={() => navigation.navigate('CustomWorkoutBuilder', { id: workout.id })}
                 hitSlop={8}
-                style={styles.deleteButton}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${workout.name}`}
+                style={styles.iconButton}
               >
                 <Ionicons name="create-outline" size={20} color={colors.text.muted} />
               </Pressable>
               <Pressable
-                onPress={() => confirmDeleteCustomWorkout(workout)}
+                onPress={() => setPendingDelete({ kind: 'workout', id: workout.id, name: workout.name })}
                 hitSlop={8}
-                style={styles.deleteButton}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${workout.name}`}
+                style={styles.iconButton}
               >
                 <Ionicons name="trash-outline" size={20} color={colors.text.muted} />
               </Pressable>
-              <Ionicons name="play-circle" size={28} color={colors.ember.base} />
+              <Ionicons name="play-circle" size={30} color={colors.ember.base} />
             </Pressable>
           ))
         )}
@@ -140,34 +112,77 @@ export function TimerHomeScreen({ navigation }: Props) {
           label="Create Workout"
           variant="secondary"
           onPress={() => navigation.navigate('CustomWorkoutBuilder', {})}
-          style={styles.newWorkoutButton}
+          style={styles.sectionButton}
         />
 
-        <GlassCard style={styles.pitchCard}>
-          <Text style={styles.pitchText}>
-            Fully custom rounds — different work and rest on every round, rep-based sets, random
-            intervals, and manual-start finishers. Build it once, save it, never think about it
-            again.
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionLabel}>Interval Timers</Text>
+        </View>
+        {userPresets.length === 0 ? (
+          <Text style={styles.emptyHint}>
+            Fully custom rounds — different work and rest on every round, rep-based sets, random intervals
+            and manual-start finishers.
           </Text>
-        </GlassCard>
-
-        <Button
-          label="New Timer"
-          onPress={() => navigation.navigate('TimerBuilder')}
-          style={styles.newButton}
-        />
+        ) : (
+          userPresets.map((preset: TimerPreset) => (
+            <Pressable
+              key={preset.id}
+              onPress={() => navigation.navigate('TimerRun', { presetId: preset.id, isBuiltIn: false })}
+              accessibilityRole="button"
+              accessibilityLabel={`Start ${preset.name}`}
+              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            >
+              <View style={styles.rowInfo}>
+                <Text style={styles.rowName} numberOfLines={2}>{preset.name}</Text>
+                <Text style={styles.rowMeta}>{formatCount(preset.rounds.length, 'round')}</Text>
+              </View>
+              <Pressable
+                onPress={() => setPendingDelete({ kind: 'timer', id: preset.id, name: preset.name })}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${preset.name}`}
+                style={styles.iconButton}
+              >
+                <Ionicons name="trash-outline" size={20} color={colors.text.muted} />
+              </Pressable>
+              <Ionicons name="play-circle" size={30} color={colors.ember.base} />
+            </Pressable>
+          ))
+        )}
+        <Button label="New Timer" variant="secondary" onPress={() => navigation.navigate('TimerBuilder')} style={styles.sectionButton} />
       </ScrollView>
-    </View>
+
+      <ConfirmDialog
+        visible={pendingDelete !== null}
+        title={pendingDelete?.kind === 'timer' ? 'Delete Timer?' : 'Delete Workout?'}
+        message={
+          pendingDelete?.kind === 'workout'
+            ? `The "${pendingDelete.name}" template will be removed and can't be started again. Workouts you already completed stay in your Journal and statistics.`
+            : `The "${pendingDelete?.name ?? ''}" timer will be removed. Timer sessions you already completed stay in your Journal.`
+        }
+        cancelLabel="Cancel"
+        confirmLabel="Delete"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+      />
+    </AppBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.void.base,
   },
   content: {
     padding: spacing.md,
+    paddingBottom: spacing.xxl,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   sectionLabel: {
     fontFamily: fontFamily.displayRegular,
@@ -175,84 +190,74 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     color: colors.text.muted,
     textTransform: 'uppercase',
-    marginBottom: spacing.sm,
   },
-  customLabel: {
-    marginTop: spacing.lg,
+  sectionCaption: {
+    marginTop: -spacing.xs,
+    marginBottom: spacing.sm,
+    fontFamily: fontFamily.bodyRegular,
+    fontSize: fontSize.xs,
+    fontStyle: 'italic',
+    color: colors.text.muted,
   },
   stopwatchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.charcoal.base,
-    borderRadius: 20,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.bronze.base,
     padding: spacing.md,
-    marginBottom: spacing.md,
   },
-  stopwatchLabel: {
-    flex: 1,
-    fontFamily: fontFamily.displayRegular,
-    fontSize: fontSize.base,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: colors.text.primary,
-  },
-  presetRow: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.xs,
     backgroundColor: colors.charcoal.base,
-    borderRadius: 20,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border.hairline,
-    padding: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
     marginBottom: spacing.sm,
   },
-  presetRowPressed: {
+  rowPressed: {
     backgroundColor: colors.charcoal.raised,
   },
-  presetInfo: {
+  rowInfo: {
     flex: 1,
+    minWidth: 0,
+    gap: 4,
   },
-  deleteButton: {
-    padding: spacing.xxs,
-    marginRight: spacing.xs,
-  },
-  presetName: {
+  rowName: {
     fontFamily: fontFamily.displayBold,
     fontSize: fontSize.base,
     color: colors.text.primary,
     textTransform: 'uppercase',
+    letterSpacing: 1,
   },
-  presetMeta: {
+  rowMetaLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  rowMeta: {
     fontFamily: fontFamily.monoRegular,
     fontSize: fontSize.xs,
     color: colors.text.muted,
-    marginTop: 2,
   },
-  emptyWorkoutsHint: {
+  iconButton: {
+    padding: spacing.xxs,
+  },
+  emptyHint: {
     fontFamily: fontFamily.bodyRegular,
     fontSize: fontSize.sm,
     color: colors.text.muted,
     fontStyle: 'italic',
     marginBottom: spacing.sm,
   },
-  newWorkoutButton: {
+  sectionButton: {
     marginTop: spacing.xs,
-    marginBottom: spacing.md,
-  },
-  pitchCard: {
-    marginTop: spacing.md,
-  },
-  pitchText: {
-    fontFamily: fontFamily.bodyRegular,
-    fontSize: fontSize.base,
-    color: colors.text.secondary,
-    textAlign: 'center',
-  },
-  newButton: {
-    marginTop: spacing.lg,
   },
 });

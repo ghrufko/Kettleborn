@@ -6,6 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { HuntStackParamList } from '../../navigation/types';
 import { Header, Button, GlassCard, AppBackground } from '../../components/core';
 import { WorkoutStructure } from '../../components/workout/WorkoutStructure';
+import { WorkoutBlocks } from '../../components/workout/WorkoutBlocks';
+import { EquipmentIcon } from '../../components/monster/EquipmentIcon';
+import { getWorkoutBlocks } from '../../utils/workoutBlocks';
 import { MonsterPortraitImage } from '../../components/monster/MonsterPortraitImage';
 import { contentEngine } from '../../../engines/content';
 import { getMonsterPortrait } from '../../constants/monsterPortraits';
@@ -619,29 +622,7 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
     previewWorkout.sections.every(
       (section) => sectionExerciseNameShape(section.exercises) === sectionExerciseNameShape(previewWorkout.sections![0].exercises)
     );
-  const repeatingStructurePreview = isRepeatingStructure
-    ? (() => {
-        const byName = new Map<string, { id: string; name: string; reps: number[]; libraryExerciseId?: string }>();
-        for (const section of previewWorkout.sections!) {
-          for (const exercise of section.exercises) {
-            const key = exercise.libraryExerciseId ?? exercise.name;
-            const entry = byName.get(key) ?? {
-              id: exercise.id,
-              name: exercise.displayName ?? exercise.name,
-              reps: [],
-              libraryExerciseId: exercise.libraryExerciseId,
-            };
-            if (exercise.targetReps) {
-              entry.reps.push(exercise.targetReps);
-            }
-            byName.set(key, entry);
-          }
-        }
-        return Array.from(byName.values());
-      })()
-    : [];
   const repeatingStructureUnitLabel = `${(previewWorkout.stepLabel ?? 'Round').toLowerCase()}s`;
-  const previewGroups = previewWorkout.sections ?? [{ label: null, exercises: previewWorkout.exercises }];
   const structuredExercises = isRepeatingStructure ? previewWorkout.sections![0].exercises : previewWorkout.exercises;
   const workoutStructure = previewWorkout.sequenceType === 'chain'
     ? groupWorkoutPresentation(previewWorkout)
@@ -655,9 +636,7 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
   // mode (a workout with several genuinely-distinct sections, e.g. the
   // Tactical Trial's 5 different rounds, which the repeating-structure
   // collapse above correctly leaves alone since they aren't duplicates).
-  const totalPreviewRows = isRepeatingStructure
-    ? repeatingStructurePreview.length
-    : previewGroups.reduce((sum, group) => sum + group.exercises.length, 0);
+  const totalPreviewRows = getWorkoutBlocks(previewWorkout).reduce((sum, block) => sum + block.rows.length, 0);
   const exercisePreviewDensity: 'normal' | 'compact' | 'dense' =
     totalPreviewRows >= 16 ? 'dense' : totalPreviewRows >= 9 ? 'compact' : 'normal';
 
@@ -680,6 +659,11 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
           <Text style={styles.personalityLabel}>
             {getCombatPersonality(monster.personality).label}
           </Text>
+          {/* Equipment (Correction Sprint 3): the bells THIS hunt will use —
+              for Behemoth / The Duelist, the count the player has picked. */}
+          <View style={styles.equipmentRow}>
+            <EquipmentIcon rule={{ kind: 'fixed', gearCount: effectiveGearCount }} variant="inline" />
+          </View>
           <Text style={styles.description}>{workout.description ?? monster.description}</Text>
           <Text style={styles.flavor}>{flavorTextFor(hunt.id)}</Text>
           <View style={styles.focusRow}>
@@ -724,126 +708,22 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
                 </Text>
               ) : null}
             </View>
-          ) : isRepeatingStructure ? (
-            <View style={styles.exerciseList}>
-              {repeatingStructurePreview.map((exercise, index) => {
-                const libraryEntry = exercise.libraryExerciseId
-                  ? contentEngine.getExerciseLibraryEntry(exercise.libraryExerciseId)
-                  : contentEngine.getExerciseLibraryEntryByName(exercise.name);
-                const first = exercise.reps.length ? exercise.reps[0] : null;
-                const last = exercise.reps.length ? exercise.reps[exercise.reps.length - 1] : null;
-                return (
-                  <Pressable
-                    key={exercise.id}
-                    disabled={!libraryEntry}
-                    onPress={() =>
-                      libraryEntry &&
-                      navigation.navigate('ExerciseDetail', { exerciseId: libraryEntry.id })
-                    }
-                    style={({ pressed }) => [
-                      styles.exerciseRow,
-                      exercisePreviewDensity === 'compact' && styles.exerciseRowCompact,
-                      exercisePreviewDensity === 'dense' && styles.exerciseRowDense,
-                      pressed && styles.exerciseRowPressed,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.exerciseIndex,
-                        exercisePreviewDensity !== 'normal' && styles.exerciseIndexCompact,
-                      ]}
-                    >
-                      {index + 1}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.exerciseName,
-                        exercisePreviewDensity !== 'normal' && styles.exerciseNameCompact,
-                      ]}
-                    >
-                      {exercise.name}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.exerciseTarget,
-                        exercisePreviewDensity !== 'normal' && styles.exerciseTargetCompact,
-                      ]}
-                    >
-                      {first !== null && last !== null ? (first === last ? `${first}` : `${first} → ${last}`) : ''}
-                    </Text>
-                    {libraryEntry ? (
-                      <Ionicons name="information-circle-outline" size={16} color={colors.text.muted} />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-              <Text style={styles.exerciseGroupLabel}>
-                {previewWorkout.sections!.length} {repeatingStructureUnitLabel}
-              </Text>
-            </View>
           ) : (
-            previewGroups.map((group, groupIndex) => (
-              <View key={group.label ?? 'main'} style={groupIndex > 0 ? styles.exerciseGroupSpacing : undefined}>
-                {group.label ? <Text style={styles.exerciseGroupLabel}>{group.label}</Text> : null}
-                <View style={styles.exerciseList}>
-                  {group.exercises.map((exercise, index) => {
-                    const libraryEntry = exercise.libraryExerciseId
-                      ? contentEngine.getExerciseLibraryEntry(exercise.libraryExerciseId)
-                      : contentEngine.getExerciseLibraryEntryByName(exercise.name);
-                    return (
-                      <Pressable
-                        key={exercise.id}
-                        disabled={!libraryEntry}
-                        onPress={() =>
-                          libraryEntry &&
-                          navigation.navigate('ExerciseDetail', { exerciseId: libraryEntry.id })
-                        }
-                        style={({ pressed }) => [
-                          styles.exerciseRow,
-                          exercisePreviewDensity === 'compact' && styles.exerciseRowCompact,
-                          exercisePreviewDensity === 'dense' && styles.exerciseRowDense,
-                          pressed && styles.exerciseRowPressed,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.exerciseIndex,
-                            exercisePreviewDensity !== 'normal' && styles.exerciseIndexCompact,
-                          ]}
-                        >
-                          {index + 1}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.exerciseName,
-                            exercisePreviewDensity !== 'normal' && styles.exerciseNameCompact,
-                          ]}
-                        >
-                          {exercise.displayName ?? exercise.name}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.exerciseTarget,
-                            exercisePreviewDensity !== 'normal' && styles.exerciseTargetCompact,
-                          ]}
-                        >
-                          {exercise.targetReps
-                            ? `${exercise.targetReps} rep${exercise.targetReps === 1 ? '' : 's'}`
-                            : exercise.targetSteps
-                            ? `${exercise.targetSteps} steps`
-                            : exercise.targetDistanceFt
-                            ? `${exercise.targetDistanceFt} ft`
-                            : ''}
-                        </Text>
-                        {libraryEntry ? (
-                          <Ionicons name="information-circle-outline" size={16} color={colors.text.muted} />
-                        ) : null}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            ))
+            // Correction Sprint 3: every other workout reads the way The
+            // Sovereign's does (see getWorkoutBlocks) — a ladder, a
+            // Left/Right round pair, distinct phases or a plain circuit.
+            <View style={styles.exerciseList}>
+              <WorkoutBlocks
+                workout={previewWorkout}
+                compact={exercisePreviewDensity !== 'normal'}
+                onExercisePress={(exercise) => {
+                  const libraryEntry = exercise.libraryExerciseId
+                    ? contentEngine.getExerciseLibraryEntry(exercise.libraryExerciseId)
+                    : contentEngine.getExerciseLibraryEntryByName(exercise.name);
+                  if (libraryEntry) navigation.navigate('ExerciseDetail', { exerciseId: libraryEntry.id });
+                }}
+              />
+            </View>
           )}
 
           {workout.finisher.name === 'The Summit' ? (
@@ -955,8 +835,8 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
                     <View style={styles.customRow}>
                       <Text style={styles.customRowLabel}>Kettlebells</Text>
                       <View style={styles.modeToggleRow}>
-                        <MiniToggle label="1" value={effectiveGearCount === 1} onToggle={() => setGearCount(1)} />
-                        <MiniToggle label="2" value={effectiveGearCount === 2} onToggle={() => setGearCount(2)} />
+                        <MiniToggle label="1KB" value={effectiveGearCount === 1} onToggle={() => setGearCount(1)} />
+                        <MiniToggle label="2KB" value={effectiveGearCount === 2} onToggle={() => setGearCount(2)} />
                       </View>
                     </View>
                   ) : (
@@ -965,7 +845,7 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
                       <View style={styles.fixedEquipment}>
                         <Ionicons name="lock-closed" size={11} color={colors.bronze.base} />
                         <Text style={styles.fixedEquipmentText}>
-                          {workout.gearCount === 2 ? 'Two · fixed' : 'One · fixed'}
+                          {workout.gearCount === 2 ? '2KB · fixed' : '1KB · fixed'}
                         </Text>
                       </View>
                     </View>
@@ -1166,6 +1046,9 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginTop: 2,
   },
+  equipmentRow: {
+    marginTop: spacing.xs,
+  },
   description: {
     fontFamily: fontFamily.bodyRegular,
     fontSize: fontSize.base,
@@ -1238,55 +1121,10 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginBottom: spacing.xxs,
   },
-  exerciseGroupSpacing: {
-    marginTop: spacing.sm,
-  },
-  exerciseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
   // Polish pass, fix 2: same two-tier compact/dense shape as
   // ActiveHuntScreen's in-combat exerciseListDensity, applied here to
   // this screen's pre-fight preview instead — see totalPreviewRows above
   // for the (also generic, no monster names) thresholds.
-  exerciseRowCompact: {
-    gap: spacing.xs,
-  },
-  exerciseRowDense: {
-    gap: spacing.xxs,
-  },
-  exerciseIndexCompact: {
-    fontSize: fontSize.xs,
-  },
-  exerciseNameCompact: {
-    fontSize: fontSize.sm,
-  },
-  exerciseTargetCompact: {
-    fontSize: fontSize.xs,
-  },
-  exerciseRowPressed: {
-    opacity: 0.6,
-  },
-  exerciseIndex: {
-    fontFamily: fontFamily.monoRegular,
-    fontSize: fontSize.sm,
-    color: colors.text.muted,
-    width: 16,
-  },
-  exerciseName: {
-    flex: 1,
-    fontFamily: fontFamily.bodySemiBold,
-    fontSize: fontSize.base,
-    color: colors.text.primary,
-  },
-  exerciseTarget: {
-    fontFamily: fontFamily.monoRegular,
-    fontSize: fontSize.sm,
-    color: colors.bronze.base,
-    width: 72,
-    textAlign: 'right',
-  },
   finisherRow: {
     flexDirection: 'row',
     alignItems: 'center',

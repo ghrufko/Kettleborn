@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { HuntStackParamList } from '../../navigation/types';
 import { Button, GlassCard, AppBackground, ConfirmDialog } from '../../components/core';
 import { WorkoutStructure } from '../../components/workout/WorkoutStructure';
+import { EquipmentIcon } from '../../components/monster/EquipmentIcon';
 import { MonsterPortraitImage } from '../../components/monster/MonsterPortraitImage';
 import { ProgressBar } from '../../components/progress';
 import { TimerWidget } from '../../components/workout';
@@ -341,6 +342,7 @@ export function ActiveHuntScreen({ route, navigation }: Props) {
     <ActiveHuntSession
       monster={effectiveMonster}
       workout={effectiveWorkout}
+      gearCount={effectiveGearCount}
       plannedRestSeconds={plannedRestSeconds}
       onExercisePress={(exercise, componentId) => {
         const libraryEntry = componentId
@@ -480,6 +482,8 @@ export function ActiveHuntScreen({ route, navigation }: Props) {
 interface ActiveHuntSessionProps {
   monster: Monster;
   workout: Workout;
+  /** The bells this hunt uses (the workout's rule, or the player's pick for Behemoth / The Duelist). */
+  gearCount: 1 | 2;
   plannedRestSeconds: number;
   onExercisePress: (exercise: Workout['exercises'][number], libraryExerciseId?: string) => void;
   previousBestSeconds: number | null;
@@ -510,6 +514,7 @@ interface ActiveHuntSessionProps {
 function ActiveHuntSession({
   monster,
   workout,
+  gearCount,
   plannedRestSeconds,
   onExercisePress,
   previousBestSeconds,
@@ -1241,6 +1246,10 @@ function ActiveHuntSession({
             <Text style={styles.sectionLabel}>Get Ready</Text>
             <Text style={styles.countdownNumber}>{session.countdownRemaining}</Text>
             <Text style={styles.roundLabel}>{stepLabel} 1 begins shortly</Text>
+            {/* Equipment (Correction Sprint 3): the bells to pick up now. */}
+            <View style={styles.countdownEquipment}>
+              <EquipmentIcon rule={{ kind: 'fixed', gearCount }} variant="inline" />
+            </View>
             <View style={styles.sequencePreviewBlock}>
               <Text style={styles.sequencePreviewLabel}>NEXT SEQUENCE</Text>
               {currentRoundStructure.length ? (
@@ -2087,6 +2096,9 @@ const styles = StyleSheet.create({
     fontSize: fontSize.base,
     color: colors.gold,
     textAlign: 'center',
+  },
+  countdownEquipment: {
+    marginTop: spacing.xs,
   },
   countdownNumber: {
     fontFamily: fontFamily.displayBold,

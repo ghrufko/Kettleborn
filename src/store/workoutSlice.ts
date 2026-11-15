@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand';
 import {
   WorkoutRepository,
+  CustomWorkoutRepository,
   FirstClearRepository,
   ProgressRepository,
   SyncStateRepository,
@@ -20,6 +21,7 @@ import { getExerciseBreakdown } from '../utils/exerciseBreakdown';
 import { addExtraSetsToBreakdown } from '../utils/resultWorkout';
 import { applyGearVariants, resolveGearCount } from '../utils/equipmentRules';
 import { getWorkoutActualExercises } from '../utils/workoutPresentation';
+import { mergeCustomWorkoutExerciseStats } from '../utils/customWorkoutStats';
 import {
   getEncounterOutcome,
   reconstructEncounterConfig,
@@ -621,12 +623,25 @@ export const createWorkoutSlice: StateCreator<AppStore, [], [], WorkoutSlice> = 
   },
 
   getAllExerciseStats: async () => {
-    const results = await WorkoutRepository.getResultsForUser(LOCAL_USER_ID);
-    return computeAllExerciseStats(
+    const [results, customResults] = await Promise.all([
+      WorkoutRepository.getResultsForUser(LOCAL_USER_ID),
+      CustomWorkoutRepository.getAllForUser(LOCAL_USER_ID),
+    ]);
+    const huntStats = computeAllExerciseStats(
       results,
       (workoutId) => contentEngine.getWorkout(workoutId),
       (exerciseName) => contentEngine.getExerciseLibraryEntryByName(exerciseName),
       (exerciseId) => contentEngine.getExerciseLibraryEntry(exerciseId)
+    );
+    // Correction Sprint 3: completed Custom Workouts are training too —
+    // their movements join the same per-exercise records (and so Training
+    // Balance and each exercise's Library page), read from their own table
+    // and never written into any Hunt result. See customWorkoutStats.ts.
+    return mergeCustomWorkoutExerciseStats(
+      huntStats,
+      customResults,
+      (exerciseId) => contentEngine.getExerciseLibraryEntry(exerciseId),
+      (exerciseName) => contentEngine.getExerciseLibraryEntryByName(exerciseName)
     );
   },
 

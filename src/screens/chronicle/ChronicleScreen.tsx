@@ -14,7 +14,15 @@ import { convertKgToDisplay, formatVolume, formatWeightPair } from '../../utils/
 import { formatCount } from '../../utils/countFormat';
 import { getPerformedWorkout } from '../../utils/resultWorkout';
 import { formatExerciseRecord, getExerciseRecordParts } from '../../utils/exerciseRecordFormat';
-import { WorkoutResult, CustomWorkoutResult, StopwatchResult } from '../../models';
+import {
+  customResultLoadPerRepKg,
+  customResultsThisMonth,
+  customResultsThisWeek,
+  getCustomResultMovements,
+  getCustomWorkoutTotals,
+  getIntervalTimerTotals,
+} from '../../utils/customWorkoutStats';
+import { WorkoutResult, CustomWorkoutResult, StopwatchResult, TimerResult } from '../../models';
 import { ChronicleStackParamList, MainTabsParamList } from '../../navigation/types';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
 
@@ -42,6 +50,7 @@ export function ChronicleScreen() {
   const getWeaknessProfile = useAppStore((state) => state.getWeaknessProfile);
   const getAllCustomWorkoutResults = useAppStore((state) => state.getAllCustomWorkoutResults);
   const getAllStopwatchResults = useAppStore((state) => state.getAllStopwatchResults);
+  const getAllTimerResults = useAppStore((state) => state.getAllTimerResults);
   const unitPreference = useAppStore((state) => state.settings?.unitPreference ?? 'kg');
   const [groups, setGroups] = useState<ReturnType<typeof groupResultsByDay>>([]);
   const [allResults, setAllResults] = useState<WorkoutResult[]>([]);
@@ -49,6 +58,7 @@ export function ChronicleScreen() {
   const [weaknessProfile, setWeaknessProfile] = useState<WeaknessProfile | null>(null);
   const [customWorkoutResults, setCustomWorkoutResults] = useState<CustomWorkoutResult[]>([]);
   const [stopwatchResults, setStopwatchResults] = useState<StopwatchResult[]>([]);
+  const [timerResults, setTimerResults] = useState<TimerResult[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // useFocusEffect (not a plain useEffect) so this re-fetches every time the
@@ -65,20 +75,23 @@ export function ChronicleScreen() {
       });
       getAllExerciseStats().then(setExerciseStats);
       getWeaknessProfile().then(setWeaknessProfile);
-      // Journal integration (§9): a completely separate fetch/state from
-      // everything above — Custom Workout results never feed
-      // groupResultsByDay, getWeeklySummary/getMonthlySummary,
-      // exerciseStats, weaknessProfile, or the Chronicle aggregate
-      // (XP/rank/streak). They're real training sessions, just not
-      // monster-hunt RPG ones — see the "Training Sessions" section
-      // below, which reads only this state.
+      // Journal integration (§9): Custom Workout results, read separately
+      // — they never feed groupResultsByDay, getWeeklySummary/
+      // getMonthlySummary, or the Chronicle aggregate (XP/rank/streak).
+      // Since Correction Sprint 3 they DO count in exerciseStats/
+      // weaknessProfile (merged in the store) and in Total Training
+      // Volume; their own sessions are the "Custom Workouts" section.
       getAllCustomWorkoutResults().then(setCustomWorkoutResults);
       // Stopwatch: same "real session, not a monster-hunt RPG one"
       // treatment as Custom Workout results directly above — its own
       // separate fetch/state, its own section below, never touching any
       // of the monster-scoped stats this screen also computes.
       getAllStopwatchResults().then(setStopwatchResults);
+      // Correction Sprint 3: completed Interval Timer sessions — training
+      // time and their own Journal section only.
+      getAllTimerResults().then(setTimerResults);
     }, [
+      getAllTimerResults,
       getAllResults,
       getAllExerciseStats,
       getWeaknessProfile,
@@ -89,12 +102,31 @@ export function ChronicleScreen() {
 
   const weeklySummary = getWeeklySummary(allResults);
   const monthlySummary = getMonthlySummary(allResults);
-  const calendarDays = getTrainingCalendar(allResults);
+  // Correction Sprint 3: the calendar is general training activity — a
+  // completed Hunt or a completed Custom Workout marks its day (once).
+  const calendarDays = getTrainingCalendar(
+    allResults,
+    new Date(),
+    customWorkoutResults.map((result) => result.completedAt)
+  );
   const longestSilenceDays = getLongestSilenceDays(allResults);
   const dangerousOpponent = getMostDangerousOpponent(
     allResults,
     (id) => contentEngine.getMonster(id),
     (id) => contentEngine.getWorkout(id)
+  );
+  // Correction Sprint 3: completed Custom Workouts, totalled from their
+  // own table — never folded into the Hunt figures (weekly/monthly
+  // "hunts", ranks, the Hunt timeline), only added where a figure is
+  // explicitly all training (Total Training Volume, Exercise Records).
+  const libraryById = (id: string) => contentEngine.getExerciseLibraryEntry(id);
+  const libraryByName = (name: string) => contentEngine.getExerciseLibraryEntryByName(name);
+  const customLifetime = getCustomWorkoutTotals(customWorkoutResults, libraryById, libraryByName);
+  const customWeek = getCustomWorkoutTotals(customResultsThisWeek(customWorkoutResults), libraryById, libraryByName);
+  const customMonth = getCustomWorkoutTotals(customResultsThisMonth(customWorkoutResults), libraryById, libraryByName);
+  const intervalTotals = getIntervalTimerTotals(timerResults);
+  const totalTrainingMinutes = Math.floor(
+    (chronicle?.totalTrainingMinutes ?? 0) + customLifetime.totalMinutes + intervalTotals.totalMinutes
   );
   const leadingBlanks = new Date(
     new Date().getFullYear(),
@@ -117,9 +149,29 @@ export function ChronicleScreen() {
             <Text style={styles.statValue}>{chronicle?.totalHuntsCompleted ?? 0}</Text>
           </View>
           <View style={styles.statRow}>
-            <Text style={styles.statLabel}>Current Streak</Text>
+            <Text style={styles.statLabel}>Custom Workouts</Text>
+            <Text style={styles.statValue}>{customLifetime.sessions}</Text>
+          </View>
+          <View style={styles.statRow}>
+            <Text style={styles.statLabel}>Interval Timers</Text>
+            <Text style={styles.statValue}>{intervalTotals.sessions}</Text>
+          </View>
+          {/* Hunt-only, as it always was: Custom Workouts and timers never touch it. */}
+          <View style={styles.statRow}>
+            <Text style={styles.statLabel}>Hunt Streak</Text>
             <Text style={styles.statValue}>{formatCount(chronicle?.currentStreakDays ?? 0, 'day')}</Text>
           </View>
+          <View style={styles.statRow}>
+            <Text style={styles.statLabel}>Total Training Time</Text>
+            <Text style={styles.statValue}>{totalTrainingMinutes} min</Text>
+          </View>
+          <View style={styles.statRow}>
+            <Text style={styles.statLabel}>Total Training Volume</Text>
+            <Text style={styles.statValue}>
+              {formatVolume((chronicle?.totalVolumeKg ?? 0) + customLifetime.totalVolumeKg, unitPreference)}
+            </Text>
+          </View>
+          <Text style={styles.statFootnote}>All training — time includes Interval Timers</Text>
         </GlassCard>
 
         {isLoading ? (
@@ -184,7 +236,8 @@ export function ChronicleScreen() {
             {/* Each record: the movement, then what was done with it —
                 reps (or a carry's steps) and the total external load
                 lifted, both bells counted. Bodyweight movements and carries
-                show no load figure (see getExerciseRecordParts). */}
+                show no load figure (see getExerciseRecordParts). Counts
+                every completed Hunt and Custom Workout (Correction Sprint 3). */}
             {exerciseStats.slice(0, 5).map((stat, index) => {
               const parts = getExerciseRecordParts(stat, (kg) => Math.round(convertKgToDisplay(kg, unitPreference)));
               return (
@@ -273,7 +326,99 @@ export function ChronicleScreen() {
         </>
         )}
 
-        <Text style={styles.timelineLabel}>Timeline</Text>
+        {/*
+          CUSTOM WORKOUTS (Correction Sprint 3): the player's own Timer
+          workouts, in their own section — real training, counted in the
+          Exercise Records and Total Training Volume above, but never a
+          monster victory: no rank, no Personal Record / First Clear badge,
+          no XP, nothing in the Hunt timeline below. Only completed runs
+          exist (a quit run saves nothing).
+        */}
+        <Text style={styles.timelineLabel}>Custom Workouts</Text>
+        {customWorkoutResults.length === 0 ? (
+          <Text style={styles.emptyText}>
+            Workouts you build in the Timer tab appear here once completed.
+          </Text>
+        ) : (
+          <>
+            <GlassCard>
+              <View style={styles.customSummaryRow}>
+                {[
+                  { label: 'Week', totals: customWeek },
+                  { label: 'Month', totals: customMonth },
+                  { label: 'Lifetime', totals: customLifetime },
+                ].map(({ label, totals }) => (
+                  <View key={label} style={styles.customSummaryCell}>
+                    <Text style={styles.sectionLabel}>{label}</Text>
+                    <Text style={styles.periodValue}>{totals.sessions}</Text>
+                    <Text style={styles.periodCaption}>{totals.sessions === 1 ? 'workout' : 'workouts'}</Text>
+                    <Text style={styles.periodDetail}>{Math.floor(totals.totalMinutes)} min</Text>
+                    <Text style={styles.periodDetailSecond}>{formatVolume(totals.totalVolumeKg, unitPreference)}</Text>
+                  </View>
+                ))}
+              </View>
+            </GlassCard>
+            {customWorkoutResults.map((result) => {
+              const movements = getCustomResultMovements(result, libraryById, libraryByName);
+              const volumeKg = movements.reduce((sum, movement) => sum + movement.volumeKg, 0);
+              const parts = [
+                result.rounds !== null ? formatCount(result.rounds, 'round') : null,
+                result.totalReps !== null ? formatCount(result.totalReps, 'rep') : null,
+                movements.length > 0 && customResultLoadPerRepKg(result) > 0 ? formatVolume(volumeKg, unitPreference) : null,
+              ].filter((part): part is string => part !== null);
+              return (
+                <GlassCard key={result.id} style={styles.entryCard}>
+                  <View style={styles.entryHeader}>
+                    <Text style={[styles.entryMonster, styles.entryTitleFlex]} numberOfLines={2}>
+                      {result.workoutName ?? 'Custom Workout'}
+                    </Text>
+                    <View style={styles.customBadge}>
+                      <Text style={styles.customBadgeText}>{result.gearCount === 2 ? '2KB' : '1KB'}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.entryDetail}>
+                    {new Date(result.completedAt).toLocaleDateString()} ·{' '}
+                    {formatWeightPair(result.weightKg, result.gearCount === 2 ? result.weightBKg ?? result.weightKg : null, unitPreference)}
+                    {' · '}
+                    {formatElapsed(result.elapsedSeconds)}
+                  </Text>
+                  {parts.length > 0 ? <Text style={styles.entryDetail}>{parts.join(' · ')}</Text> : null}
+                  {movements.length > 0 ? (
+                    <Text style={styles.entryNote}>
+                      {movements.map((movement) => `${movement.name} ×${movement.totalReps}`).join(' · ')}
+                    </Text>
+                  ) : null}
+                </GlassCard>
+              );
+            })}
+          </>
+        )}
+
+        {/*
+          INTERVAL TIMERS (Correction Sprint 3): completed timer sessions —
+          their actual duration, counted in Total Training Time above and
+          nothing else: no reps, weight or volume (none is recorded), no
+          XP, no Hunt progress.
+        */}
+        {timerResults.length > 0 ? (
+          <>
+            <Text style={styles.timelineLabel}>Interval Timers</Text>
+            {timerResults.map((result) => (
+              <GlassCard key={result.id} style={styles.entryCard}>
+                <View style={styles.entryHeader}>
+                  <Text style={[styles.entryMonster, styles.entryTitleFlex]} numberOfLines={2}>
+                    {result.presetName}
+                  </Text>
+                </View>
+                <Text style={styles.entryDetail}>
+                  {new Date(result.completedAt).toLocaleDateString()} · {formatElapsed(result.totalDurationSeconds)}
+                </Text>
+              </GlassCard>
+            ))}
+          </>
+        ) : null}
+
+        <Text style={styles.timelineLabel}>Hunt Timeline</Text>
 
         {!isLoading && groups.length === 0 ? (
           <Text style={styles.emptyText}>No hunts completed yet. Your history starts here.</Text>
@@ -326,46 +471,7 @@ export function ChronicleScreen() {
         ))}
 
         {/*
-          Journal integration (§9): "Training Sessions" — Custom Workout
-          results, deliberately kept as a separate section rather than
-          merged into the day-grouped Hunt timeline above. They're real
-          training sessions (shown here), but NOT monster victories: no
-          rank badge, no Personal Record/First Clear badge, no XP — this
-          section never touches groups/getHuntRank/wasPersonalRecord, all
-          of which are monster-hunt-only concepts (§10's "do not mix
-          these three concepts"). A pre-migration12 result (workoutName
-          null) still shows, just without the name/breakdown it never had.
-        */}
-        {customWorkoutResults.length > 0 ? (
-          <>
-            <Text style={styles.timelineLabel}>Training Sessions</Text>
-            {customWorkoutResults.map((result) => (
-              <GlassCard key={result.id} style={styles.entryCard}>
-                <View style={styles.entryHeader}>
-                  <Text style={styles.entryMonster}>{result.workoutName ?? 'Custom Workout'}</Text>
-                </View>
-                <Text style={styles.entryDetail}>
-                  {new Date(result.completedAt).toLocaleDateString()} ·{' '}
-                  {result.gearCount === 2
-                    ? `${result.weightKg} + ${result.weightBKg ?? result.weightKg} kg`
-                    : `${result.weightKg} kg`}{' '}
-                  · {formatElapsed(result.elapsedSeconds)}
-                  {result.rounds !== null ? ` · ${result.rounds} rounds` : ''}
-                  {result.restSeconds !== null ? ` · ${result.restSeconds}s rest` : ''}
-                  {result.totalReps !== null ? ` · ${result.totalReps} reps` : ''}
-                </Text>
-                {result.exerciseBreakdown && result.exerciseBreakdown.length > 0 ? (
-                  <Text style={styles.entryNote}>
-                    {result.exerciseBreakdown.map((e) => `${e.name} (${e.totalReps})`).join(' · ')}
-                  </Text>
-                ) : null}
-              </GlassCard>
-            ))}
-          </>
-        ) : null}
-
-        {/*
-          Stopwatch: its own section, same reasoning as Training Sessions
+          Stopwatch: its own section, same reasoning as Custom Workouts
           directly above — a real training session, never a monster
           victory or a Custom Workout. No weight/reps/exercises at all,
           so its card is deliberately the plainest of the three entry
@@ -700,6 +806,26 @@ const styles = StyleSheet.create({
   },
   entryCard: {
     marginBottom: spacing.xs,
+  },
+  entryTitleFlex: {
+    flex: 1,
+    marginRight: spacing.xs,
+  },
+  customSummaryRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  customSummaryCell: {
+    flex: 1,
+    minWidth: 0,
+  },
+  statFootnote: {
+    marginTop: spacing.xxs,
+    fontFamily: fontFamily.bodyRegular,
+    fontSize: fontSize.xs,
+    fontStyle: 'italic',
+    color: colors.text.muted,
+    textAlign: 'right',
   },
   entryHeader: {
     flexDirection: 'row',

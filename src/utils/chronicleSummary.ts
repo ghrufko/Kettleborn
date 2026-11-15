@@ -76,19 +76,29 @@ export interface CalendarDay {
 
 /**
  * A simple day-by-day grid for the current calendar month, marking which
- * days had at least one completed hunt — the "Training Calendar" the
- * brief asks for, built from the same WorkoutResult rows Chronicle already
- * reads for its timeline.
+ * days had training — built from the same WorkoutResult rows Chronicle
+ * already reads for its timeline.
+ *
+ * Correction Sprint 3: general training activity, not Hunt progression —
+ * `otherCompletedAt` adds the completion times of other COMPLETED
+ * training (Custom Workouts). Only completed sessions exist in either
+ * source (a quit or abandoned run saves nothing), and a day is marked
+ * once however many sessions it had. The Hunt streak is a separate,
+ * stored Hunt-only figure and never reads this.
  */
-export function getTrainingCalendar(results: WorkoutResult[], now: Date = new Date()): CalendarDay[] {
+export function getTrainingCalendar(
+  results: WorkoutResult[],
+  now: Date = new Date(),
+  otherCompletedAt: string[] = []
+): CalendarDay[] {
   const year = now.getFullYear();
   const month = now.getMonth();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const today = now.getDate();
 
   const trainedDays = new Set<number>();
-  results.forEach((r) => {
-    const d = new Date(r.completedAt);
+  [...results.map((r) => r.completedAt), ...otherCompletedAt].forEach((completedAt) => {
+    const d = new Date(completedAt);
     if (d.getFullYear() === year && d.getMonth() === month) {
       trainedDays.add(d.getDate());
     }

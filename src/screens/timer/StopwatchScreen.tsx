@@ -1,16 +1,29 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { TimerStackParamList } from '../../navigation/types';
-import { Header, Button, GlassCard, AppBackground } from '../../components/core';
-import { useIntervalClock } from '../../../engines/timer/useIntervalClock';
+import { Header, Button, GlassCard, AppBackground, ConfirmDialog } from '../../components/core';
+import { audioEngine } from '../../../engines/audio/AudioEngine';
 import { useAppStore } from '../../store';
-import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import {
+  IDLE_CLOCK,
+  StopwatchClock,
+  STOPWATCH_COUNTDOWN_SECONDS,
+  advanceClock,
+  cancelCountdown,
+  countdownRemainingSeconds,
+  elapsedSeconds as clockElapsedSeconds,
+  finishClock,
+  pauseClock,
+  resumeClock,
+  skipCountdown,
+  startCountdown,
+} from '../../utils/stopwatchClock';
+import { colors, fontFamily, fontSize, radii, spacing } from '../../theme';
 
 type Props = NativeStackScreenProps<TimerStackParamList, 'Stopwatch'>;
-
-type Phase = 'idle' | 'running' | 'paused' | 'reviewing' | 'saved';
 
 function formatElapsed(totalSeconds: number): string {
   const h = Math.floor(totalSeconds / 3600);
@@ -21,89 +34,104 @@ function formatElapsed(totalSeconds: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+/** How often the display re-reads the wall clock while counting — the time itself never depends on it. */
+const DISPLAY_TICK_MS = 250;
+
 /**
- * Stopwatch (new Timer mode): a plain running clock with LAP and a
- * freeform note, saved as its own StopwatchResult — never a Monster Hunt
- * or Custom Workout. Reuses the existing useIntervalClock hook (same
- * raw 1-second-tick plumbing the Hunt/Timer sessions already use) rather
- * than a new setInterval — see that hook's own comment. No Battle
- * Engine, XP, Hunt Rank, or monster progression is touched anywhere in
- * this screen.
+ * Stopwatch (Timer mode): a 10-second countdown (skippable), then a plain
+ * running clock with LAP and a freeform note, saved as its own
+ * StopwatchResult — never a Monster Hunt or Custom Workout. No Battle
+ * Engine, XP, Hunt Rank or monster progression is touched anywhere here.
+ *
+ * Correction Sprint 3: the clock is src/utils/stopwatchClock.ts — read
+ * from the wall clock, so the countdown is never counted and a throttled
+ * interval can't lose time; every transition there is a no-op from the
+ * wrong phase, so nothing can start twice. Confirmations use the in-app
+ * ConfirmDialog: Alert.alert is an empty function on the web build, which
+ * is why Reset and Discard used to do nothing in the PWA.
  */
 export function StopwatchScreen({ navigation }: Props) {
   const saveStopwatchResult = useAppStore((state) => state.saveStopwatchResult);
-  const [phase, setPhase] = useState<Phase>('idle');
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [clock, setClock] = useState<StopwatchClock>(IDLE_CLOCK);
+  const clockRef = useRef(clock);
+  const [now, setNow] = useState(() => Date.now());
   const [laps, setLaps] = useState<number[]>([]);
   const [note, setNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [dialog, setDialog] = useState<'reset' | 'discard' | null>(null);
+  const lastCountdownSecond = useRef<number | null>(null);
 
-  useIntervalClock(phase === 'running', () => {
-    setElapsedSeconds((current) => current + 1);
-  });
+  /** Every change goes through here, so the ref the interval reads is never stale. */
+  const update = useCallback((next: (current: StopwatchClock, at: number) => StopwatchClock) => {
+    const at = Date.now();
+    const result = next(clockRef.current, at);
+    clockRef.current = result;
+    setClock(result);
+    setNow(at);
+  }, []);
 
-  const start = () => setPhase('running');
-  const pause = () => setPhase('paused');
-  const resume = () => setPhase('running');
+  const isTicking = clock.phase === 'countdown' || clock.phase === 'running';
+  useEffect(() => {
+    if (!isTicking) return;
+    const id = setInterval(() => update((current, at) => advanceClock(current, at)), DISPLAY_TICK_MS);
+    return () => clearInterval(id);
+  }, [isTicking, update]);
 
-  const addLap = () => {
-    setLaps((current) => [...current, elapsedSeconds]);
-  };
+  // Leaving the screen (Back, or another tab) cancels a countdown that
+  // hasn't finished — it never starts the stopwatch behind the player's
+  // back. A running stopwatch keeps running, as it always has.
+  useFocusEffect(
+    useCallback(() => () => update((current) => cancelCountdown(current)), [update])
+  );
 
-  const resetToIdle = () => {
-    setPhase('idle');
-    setElapsedSeconds(0);
-    setLaps([]);
-    setNote('');
-  };
-
-  const confirmReset = () => {
-    if (elapsedSeconds === 0) {
-      resetToIdle();
+  const remaining = countdownRemainingSeconds(clock, now);
+  useEffect(() => {
+    if (clock.phase !== 'countdown') {
+      lastCountdownSecond.current = null;
       return;
     }
-    Alert.alert('Reset Stopwatch?', 'This time will not be saved. This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Reset', style: 'destructive', onPress: resetToIdle },
-    ]);
-  };
+    if (remaining === lastCountdownSecond.current) return;
+    lastCountdownSecond.current = remaining;
+    if (remaining > 0 && remaining <= 3) audioEngine.playSound('countdownUrgent');
+  }, [clock.phase, remaining]);
 
-  const finish = () => {
-    setPhase('reviewing');
+  const elapsed = clockElapsedSeconds(clock, now);
+
+  const resetToIdle = () => {
+    update(() => IDLE_CLOCK);
+    setLaps([]);
+    setNote('');
+    setSaved(false);
+    setDialog(null);
   };
 
   const save = async () => {
+    if (isSaving) return;
     setIsSaving(true);
     try {
-      await saveStopwatchResult({ elapsedSeconds, laps, note });
-      setPhase('saved');
+      await saveStopwatchResult({ elapsedSeconds: elapsed, laps, note });
+      setSaved(true);
     } finally {
       setIsSaving(false);
     }
   };
 
-  const discard = () => {
-    Alert.alert('Discard This Session?', 'This time will not be saved. This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: resetToIdle },
-    ]);
-  };
-
-  if (phase === 'saved') {
+  if (saved) {
     return (
       <AppBackground style={styles.container}>
         <Header title="Stopwatch" onBack={() => navigation.navigate('TimerHome')} />
         <View style={styles.savedWrap}>
           <Ionicons name="checkmark-circle" size={56} color={colors.gold} />
           <Text style={styles.savedTitle}>Session Saved</Text>
+          <Text style={styles.savedTime}>{formatElapsed(elapsed)}</Text>
           <Text style={styles.savedSubtitle}>It's in your Chronicle now.</Text>
-          <Button label="New Session" onPress={resetToIdle} style={styles.savedButton} />
-          <Button
-            label="Back to Timer"
-            variant="secondary"
-            onPress={() => navigation.navigate('TimerHome')}
-            style={styles.savedButton}
-          />
+          <View style={styles.fullWidth}>
+            <Button label="New Session" onPress={resetToIdle} />
+          </View>
+          <View style={styles.fullWidth}>
+            <Button label="Back to Timer" variant="secondary" onPress={() => navigation.navigate('TimerHome')} />
+          </View>
         </View>
       </AppBackground>
     );
@@ -113,11 +141,42 @@ export function StopwatchScreen({ navigation }: Props) {
     <AppBackground style={styles.container}>
       <Header title="Stopwatch" onBack={() => navigation.navigate('TimerHome')} />
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.clockWrap}>
-          <Text style={styles.clockText}>{formatElapsed(elapsedSeconds)}</Text>
-        </View>
+        {clock.phase === 'countdown' ? (
+          <GlassCard style={styles.countdownCard} glow="md">
+            <Text style={styles.sectionLabel}>Get Ready</Text>
+            <View style={styles.countdownRing}>
+              <Text style={styles.countdownNumber} accessibilityLiveRegion="polite">
+                {remaining}
+              </Text>
+            </View>
+            <Text style={styles.countdownCaption}>The stopwatch starts at zero</Text>
+            <View style={styles.countdownActions}>
+              <View style={styles.flexCell}>
+                <Button label="Cancel" variant="secondary" onPress={() => update((current) => cancelCountdown(current))} />
+              </View>
+              <View style={styles.flexCell}>
+                <Button label="Skip" onPress={() => update((current, at) => skipCountdown(current, at))} />
+              </View>
+            </View>
+          </GlassCard>
+        ) : (
+          <View style={styles.clockWrap}>
+            <Text style={styles.clockLabel}>
+              {clock.phase === 'idle'
+                ? `${STOPWATCH_COUNTDOWN_SECONDS}-second countdown, then go`
+                : clock.phase === 'running'
+                  ? 'Running'
+                  : clock.phase === 'paused'
+                    ? 'Paused'
+                    : 'Final Time'}
+            </Text>
+            <Text style={[styles.clockText, clock.phase === 'paused' && styles.clockTextPaused]}>
+              {formatElapsed(elapsed)}
+            </Text>
+          </View>
+        )}
 
-        {phase === 'reviewing' ? (
+        {clock.phase === 'reviewing' ? (
           <>
             <GlassCard style={styles.card}>
               <Text style={styles.sectionLabel}>Note</Text>
@@ -136,44 +195,46 @@ export function StopwatchScreen({ navigation }: Props) {
             </GlassCard>
             {laps.length > 0 ? <LapList laps={laps} /> : null}
             <Button label={isSaving ? 'Saving…' : 'Save Session'} onPress={save} disabled={isSaving} />
-            <Button
-              label="Discard"
-              variant="secondary"
-              onPress={discard}
-              disabled={isSaving}
-              style={styles.discardButton}
-            />
+            <Button label="Discard" variant="destructive" onPress={() => setDialog('discard')} disabled={isSaving} />
           </>
-        ) : (
+        ) : clock.phase === 'countdown' ? null : (
           <>
-            <View style={styles.controlsRow}>
-              {phase === 'idle' ? (
-                <Button label="Start" onPress={start} style={styles.mainButton} />
-              ) : phase === 'running' ? (
-                <Button label="Pause" variant="secondary" onPress={pause} style={styles.mainButton} />
-              ) : (
-                <Button label="Resume" onPress={resume} style={styles.mainButton} />
-              )}
-            </View>
+            {clock.phase === 'idle' ? (
+              <Button label="Start" onPress={() => update((current, at) => startCountdown(current, at))} />
+            ) : clock.phase === 'running' ? (
+              <Button label="Pause" variant="secondary" onPress={() => update((current, at) => pauseClock(current, at))} />
+            ) : (
+              <Button label="Resume" onPress={() => update((current, at) => resumeClock(current, at))} />
+            )}
 
-            {phase !== 'idle' ? (
+            {clock.phase !== 'idle' ? (
               <Pressable
-                onPress={addLap}
-                disabled={phase !== 'running'}
+                onPress={() => setLaps((current) => [...current, clockElapsedSeconds(clockRef.current, Date.now())])}
+                disabled={clock.phase !== 'running'}
+                accessibilityRole="button"
+                accessibilityLabel="Lap"
                 style={({ pressed }) => [
                   styles.lapButton,
-                  phase !== 'running' && styles.lapButtonDisabled,
-                  pressed && phase === 'running' && styles.lapButtonPressed,
+                  clock.phase !== 'running' && styles.lapButtonDisabled,
+                  pressed && clock.phase === 'running' && styles.lapButtonPressed,
                 ]}
               >
                 <Text style={styles.lapButtonText}>LAP</Text>
               </Pressable>
             ) : null}
 
-            {phase !== 'idle' ? (
+            {clock.phase !== 'idle' ? (
               <View style={styles.secondaryRow}>
-                <Button label="Reset" variant="secondary" onPress={confirmReset} style={styles.secondaryButton} />
-                <Button label="Finish" onPress={finish} style={styles.secondaryButton} />
+                <View style={styles.flexCell}>
+                  <Button
+                    label="Reset"
+                    variant="secondary"
+                    onPress={() => (elapsed === 0 && laps.length === 0 ? resetToIdle() : setDialog('reset'))}
+                  />
+                </View>
+                <View style={styles.flexCell}>
+                  <Button label="Finish" onPress={() => update((current, at) => finishClock(current, at))} />
+                </View>
               </View>
             ) : null}
 
@@ -181,6 +242,16 @@ export function StopwatchScreen({ navigation }: Props) {
           </>
         )}
       </ScrollView>
+
+      <ConfirmDialog
+        visible={dialog !== null}
+        title={dialog === 'reset' ? 'Reset Stopwatch?' : 'Discard This Session?'}
+        message="This time will not be saved. This cannot be undone."
+        cancelLabel="Keep It"
+        confirmLabel={dialog === 'reset' ? 'Reset' : 'Discard'}
+        onCancel={() => setDialog(null)}
+        onConfirm={resetToIdle}
+      />
     </AppBackground>
   );
 }
@@ -189,13 +260,9 @@ function LapList({ laps }: { laps: number[] }) {
   return (
     <GlassCard style={styles.card}>
       <Text style={styles.sectionLabel}>Laps</Text>
-      {/* Requirement 3: each LAP shows both its own lap time (delta from
-          the previous lap) and the total elapsed time at that point —
-          most-recent lap first so the number the athlete cares about
-          mid-set is always at the top, no scrolling needed. The existing
-          ScrollView around this whole screen is the "existing scroll/
-          layout system" this reuses — no separate nested scroll view or
-          FlatList was added for what's realistically a short list. */}
+      {/* Each LAP shows its own lap time (delta from the previous lap) and
+          the total elapsed time at that point — most-recent lap first so
+          the number the athlete cares about mid-set is always on top. */}
       {[...laps].reverse().map((totalAtLap, reversedIndex) => {
         const index = laps.length - 1 - reversedIndex;
         const previousTotal = index > 0 ? laps[index - 1] : 0;
@@ -218,27 +285,75 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.md,
+    paddingBottom: spacing.xxl,
     gap: spacing.md,
+  },
+  fullWidth: {
+    alignSelf: 'stretch',
+  },
+  flexCell: {
+    flex: 1,
   },
   clockWrap: {
     alignItems: 'center',
     paddingVertical: spacing.lg,
   },
+  clockLabel: {
+    fontFamily: fontFamily.displayRegular,
+    fontSize: fontSize.xs,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: colors.text.muted,
+  },
   clockText: {
     fontFamily: fontFamily.monoBold,
     fontSize: 64,
     color: colors.text.primary,
+    marginTop: spacing.xs,
   },
-  controlsRow: {
-    alignItems: 'center',
+  clockTextPaused: {
+    color: colors.text.secondary,
   },
-  mainButton: {
+  countdownCard: {
     width: '100%',
+    alignItems: 'center',
+    paddingVertical: spacing.lg,
+  },
+  // The Hunt's own pre-round countdown look (Active Hunt's gold numeral),
+  // set in a bronze ring so it reads as a separate beat from the stopwatch
+  // clock that follows it.
+  countdownRing: {
+    marginTop: spacing.md,
+    width: 132,
+    height: 132,
+    borderRadius: 66,
+    borderWidth: 2,
+    borderColor: colors.bronze.base,
+    backgroundColor: colors.charcoal.base,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countdownNumber: {
+    fontFamily: fontFamily.displayBold,
+    fontSize: 64,
+    lineHeight: 72,
+    color: colors.gold,
+  },
+  countdownCaption: {
+    marginTop: spacing.md,
+    fontFamily: fontFamily.monoRegular,
+    fontSize: fontSize.sm,
+    color: colors.bronze.base,
+  },
+  countdownActions: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
   },
   lapButton: {
-    width: '100%',
     minHeight: 72,
-    borderRadius: 20,
+    borderRadius: radii.md,
     backgroundColor: colors.charcoal.base,
     borderWidth: 1,
     borderColor: colors.bronze.base,
@@ -260,12 +375,6 @@ const styles = StyleSheet.create({
   secondaryRow: {
     flexDirection: 'row',
     gap: spacing.sm,
-  },
-  secondaryButton: {
-    flex: 1,
-  },
-  discardButton: {
-    marginTop: spacing.xs,
   },
   card: {
     width: '100%',
@@ -336,13 +445,15 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 2,
   },
+  savedTime: {
+    fontFamily: fontFamily.monoBold,
+    fontSize: 40,
+    color: colors.text.primary,
+  },
   savedSubtitle: {
     fontFamily: fontFamily.bodyRegular,
     fontSize: fontSize.sm,
     color: colors.text.muted,
-  },
-  savedButton: {
-    width: '100%',
-    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
   },
 });

@@ -13,6 +13,7 @@ import { formatCount } from '../../utils/countFormat';
 import { isCampaignComplete, getCampaignState } from '../../utils/campaignState';
 import { getNextObjective } from '../../utils/nextObjective';
 import { MILESTONE_DISPLAY_ORDER } from '../../utils/milestones';
+import { getCustomWorkoutTotals, getIntervalTimerTotals, CustomWorkoutTotals, IntervalTimerTotals } from '../../utils/customWorkoutStats';
 import { WorkoutResult } from '../../models';
 import { HunterStackParamList } from '../../navigation/types';
 import { colors, fontFamily, fontSize, spacing, glow } from '../../theme';
@@ -35,6 +36,8 @@ export function HunterScreen() {
   const monsterProgress = useAppStore((state) => state.monsterProgress);
   const achievements = useAppStore((state) => state.achievements);
   const getHunterSummary = useAppStore((state) => state.getHunterSummary);
+  const getAllCustomWorkoutResults = useAppStore((state) => state.getAllCustomWorkoutResults);
+  const getAllTimerResults = useAppStore((state) => state.getAllTimerResults);
   // The unit the player picks in Settings (settings.unit_preference) — the
   // same source every other weight display reads. The user row's own
   // unit_preference copy is only ever written once, as 'kg', when it's created.
@@ -45,6 +48,8 @@ export function HunterScreen() {
   const [recentResult, setRecentResult] = useState<WorkoutResult | null>(null);
   const [weightPRKg, setWeightPRKg] = useState<number | null>(null);
   const [fastestHuntSeconds, setFastestHuntSeconds] = useState<number | null>(null);
+  const [customTotals, setCustomTotals] = useState<CustomWorkoutTotals | null>(null);
+  const [intervalTotals, setIntervalTotals] = useState<IntervalTimerTotals | null>(null);
 
   // Sprint 27: useFocusEffect (not a plain useEffect) so this re-fetches
   // every time the Hunter tab regains focus — HunterTab stays mounted
@@ -67,7 +72,20 @@ export function HunterScreen() {
         setWeightPRKg(summary.weightPRKg);
         setFastestHuntSeconds(summary.fastestHuntSeconds);
       });
-    }, [getHunterSummary])
+      // Correction Sprint 3: completed Custom Workouts add to the two
+      // all-training totals below (time, volume) — never to Hunts,
+      // Monsters, XP or the streak, which stay Hunt-only.
+      getAllCustomWorkoutResults().then((results) =>
+        setCustomTotals(
+          getCustomWorkoutTotals(
+            results,
+            (id) => contentEngine.getExerciseLibraryEntry(id),
+            (name) => contentEngine.getExerciseLibraryEntryByName(name)
+          )
+        )
+      );
+      getAllTimerResults().then((results) => setIntervalTotals(getIntervalTimerTotals(results)));
+    }, [getHunterSummary, getAllCustomWorkoutResults, getAllTimerResults])
   );
 
   const recentMonster = recentResult ? contentEngine.getMonster(recentResult.monsterId) : undefined;
@@ -113,7 +131,7 @@ export function HunterScreen() {
         <SyncStatusCard />
 
         <GlassCard style={styles.card}>
-          <Text style={styles.sectionLabel}>Streak</Text>
+          <Text style={styles.sectionLabel}>Hunt Streak</Text>
           <View style={styles.statRow}>
             <Text style={styles.statLabel}>Current Streak</Text>
             <Text style={styles.statValue}>{formatCount(chronicle?.currentStreakDays ?? 0, 'day')}</Text>
@@ -147,12 +165,27 @@ export function HunterScreen() {
             <Text style={styles.statValue}>{chronicle?.totalMonstersDefeated ?? 0}</Text>
           </View>
           <View style={styles.statRow}>
+            <Text style={styles.statLabel}>Custom Workouts</Text>
+            <Text style={styles.statValue}>{customTotals?.sessions ?? 0}</Text>
+          </View>
+          <View style={styles.statRow}>
+            <Text style={styles.statLabel}>Interval Timers</Text>
+            <Text style={styles.statValue}>{intervalTotals?.sessions ?? 0}</Text>
+          </View>
+          <View style={styles.statRow}>
             <Text style={styles.statLabel}>Total Training Time</Text>
-            <Text style={styles.statValue}>{chronicle?.totalTrainingMinutes ?? 0} min</Text>
+            <Text style={styles.statValue}>
+              {Math.floor(
+                (chronicle?.totalTrainingMinutes ?? 0) + (customTotals?.totalMinutes ?? 0) + (intervalTotals?.totalMinutes ?? 0)
+              )}{' '}
+              min
+            </Text>
           </View>
           <View style={styles.statRow}>
             <Text style={styles.statLabel}>Total Volume</Text>
-            <Text style={styles.statValue}>{formatVolume(chronicle?.totalVolumeKg ?? 0, unitPreference)}</Text>
+            <Text style={styles.statValue}>
+              {formatVolume((chronicle?.totalVolumeKg ?? 0) + (customTotals?.totalVolumeKg ?? 0), unitPreference)}
+            </Text>
           </View>
           <View style={styles.statRow}>
             <Text style={styles.statLabel}>Weight PR</Text>

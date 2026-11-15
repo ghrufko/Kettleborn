@@ -1,5 +1,6 @@
-import { CustomWorkout, Exercise, Workout } from '../models';
+import type { CustomWorkout, Exercise, Workout } from '../models';
 import { contentEngine } from '../../engines/content';
+import { getExerciseBreakdown } from './exerciseBreakdown';
 
 /**
  * Converts a CustomWorkout into the existing `Workout` domain shape at
@@ -24,6 +25,10 @@ export function customWorkoutToWorkout(customWorkout: CustomWorkout): Workout {
       return {
         id: `${customWorkout.id}-ex-${index}`,
         name: entry?.name ?? e.exerciseId,
+        // Correction Sprint 3: the Library id travels with the step, so the
+        // completed run's breakdown (and statistics) names the movement by
+        // id, the same way a Hunt's does.
+        libraryExerciseId: entry ? e.exerciseId : undefined,
         targetReps: e.reps,
         damageCoefficient: 0,
         damageType: 'flat',
@@ -44,5 +49,42 @@ export function customWorkoutToWorkout(customWorkout: CustomWorkout): Workout {
     focus: [],
     exercises,
     finisher: { name: customWorkout.name, scheme: `${customWorkout.rounds} Rounds` },
+  };
+}
+
+/**
+ * What a COMPLETED Custom Workout run saves (Journal snapshot, Correction
+ * Sprint 3): its name/rounds/rest, the bells and their real weights, and
+ * per movement its Library id, reps and the load lifted — computed once,
+ * here, with the same getExerciseBreakdown every Hunt uses, so statistics
+ * never re-derive it. Never called for a quit run.
+ */
+export function buildCustomWorkoutResultSnapshot(customWorkout: CustomWorkout, elapsedSeconds: number) {
+  const workout = customWorkoutToWorkout(customWorkout);
+  const weightBKg = customWorkout.gearCount === 2 ? customWorkout.weightBKg ?? customWorkout.weightKg : null;
+  const breakdown = getExerciseBreakdown(
+    workout,
+    customWorkout.rounds,
+    customWorkout.weightKg,
+    customWorkout.gearCount,
+    weightBKg,
+    (id) => contentEngine.getExerciseLibraryEntry(id)
+  );
+  return {
+    customWorkoutId: customWorkout.id,
+    elapsedSeconds,
+    weightKg: customWorkout.weightKg,
+    weightBKg,
+    gearCount: customWorkout.gearCount,
+    workoutName: customWorkout.name,
+    rounds: customWorkout.rounds,
+    restSeconds: customWorkout.restSeconds,
+    totalReps: breakdown.reduce((sum, entry) => sum + entry.totalReps, 0),
+    exerciseBreakdown: breakdown.map((entry) => ({
+      name: entry.displayName ?? entry.name,
+      totalReps: entry.totalReps,
+      ...(entry.exerciseId ? { exerciseId: entry.exerciseId } : {}),
+      volumeKg: entry.volumeKg,
+    })),
   };
 }

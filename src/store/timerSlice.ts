@@ -52,4 +52,6 @@ export const createTimerSlice: StateCreator<AppStore, [], [], TimerSlice> = (set
     set({ lastTimerResult: result });
     return result;
   },
+
+  getAllTimerResults: async () => TimerRepository.getResultsForUser(LOCAL_USER_ID),
 });

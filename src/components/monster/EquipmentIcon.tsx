@@ -75,20 +75,59 @@ function Kettlebell({ size, dim = false }: { size: number; dim?: boolean }) {
 }
 
 /**
+ * The player-facing equipment label (Correction Sprint 3): only ever 1KB
+ * (one kettlebell) or 2KB (two). Behemoth and The Duelist, which may be
+ * done either way, read "1KB / 2KB" until the player picks — never a third
+ * category. This is the NUMBER of bells, never their weight.
+ */
+export function equipmentLabel(rule: EquipmentRule): string {
+  return rule.kind === 'flexible' ? '1KB / 2KB' : rule.gearCount === 2 ? '2KB' : '1KB';
+}
+
+export function equipmentAccessibilityLabel(rule: EquipmentRule): string {
+  return rule.kind === 'flexible'
+    ? 'One or two kettlebells'
+    : rule.gearCount === 2
+      ? 'Two kettlebells'
+      : 'One kettlebell';
+}
+
+/**
  * The equipment a hunt needs, from the same central rule Custom Hunt uses
  * (src/utils/equipmentRules.ts): one bell, a pair, or — for Behemoth and
- * The Duelist, which may be done either way — a neutral "1 or 2" mark that
- * never claims a fixed count.
+ * The Duelist, which may be done either way — a neutral "1KB / 2KB" mark
+ * that never claims a fixed count.
+ *
+ * `badge` (default) is the Hunts screen card's stacked mark; `inline` is
+ * the same mark as a one-line pill for the detail, brief and hunt headers.
  */
-export function EquipmentIcon({ rule, size = 18 }: { rule: EquipmentRule; size?: number }) {
-  const label =
-    rule.kind === 'flexible' ? '1 or 2' : rule.gearCount === 2 ? '2 KB' : '1 KB';
-  const accessibilityLabel =
-    rule.kind === 'flexible'
-      ? 'One or two kettlebells'
-      : rule.gearCount === 2
-        ? 'Two kettlebells'
-        : 'One kettlebell';
+export function EquipmentIcon({
+  rule,
+  size = 18,
+  variant = 'badge',
+}: {
+  rule: EquipmentRule;
+  size?: number;
+  variant?: 'badge' | 'inline';
+}) {
+  const label = equipmentLabel(rule);
+  const accessibilityLabel = equipmentAccessibilityLabel(rule);
+  if (variant === 'inline') {
+    const bell = 11;
+    return (
+      <View style={styles.inline} accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
+        <View style={styles.bells}>
+          <Kettlebell size={bell} />
+          {rule.kind === 'fixed' && rule.gearCount === 1 ? null : (
+            <View style={{ marginLeft: 2, opacity: rule.kind === 'flexible' ? 0.55 : 1 }}>
+              <Kettlebell size={bell} dim={rule.kind === 'flexible'} />
+            </View>
+          )}
+        </View>
+        <Text style={styles.inlineLabel}>{label}</Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.badge} accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
       <View style={styles.bells}>
@@ -130,6 +169,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.charcoal.base,
   },
   bells: { flexDirection: 'row', alignItems: 'flex-end' },
+  inline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.bronze.base,
+    backgroundColor: colors.charcoal.base,
+  },
+  inlineLabel: {
+    fontFamily: fontFamily.monoBold,
+    fontSize: fontSize.xs,
+    letterSpacing: 1,
+    color: colors.bronze.active,
+  },
   flexDivider: {
     width: 1,
     height: 14,

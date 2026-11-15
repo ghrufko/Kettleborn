@@ -201,11 +201,34 @@ export const CustomWorkoutRepository = {
     return rows.map(toCustomWorkoutResult);
   },
 
-  /** Journal integration (§9): every Custom Workout result for this user, newest first — for the Journal/Statistics "Training Sessions" list. Never joined with monster/Hunt data; this table has no notion of either. */
+  /**
+   * Every completed Custom Workout session for this user, newest first —
+   * the training history the Journal and statistics read. Never joined
+   * with monster/Hunt data; this table has no notion of either.
+   *
+   * Correction Sprint 3: deleting a workout TEMPLATE no longer removes its
+   * completed sessions from history. The delete itself is unchanged — the
+   * template and its results still get the same deletion marker (D9: Cloud
+   * Sync's apply step mirrors a deleted template's deleted_at onto its
+   * results, and that stays as it is). History simply reads through that
+   * cascade: a result whose marker is exactly its template's marker was
+   * hidden only because the template was removed, so it is still shown.
+   * A result carrying any other marker of its own stays hidden. Nothing is
+   * rewritten, and sessions hidden by deletions before this change come
+   * back into history with no data change.
+   */
   async getAllForUser(userId: string): Promise<CustomWorkoutResult[]> {
     const db = await getDatabase();
     const rows = await db.getAllAsync<CustomWorkoutResultRow>(
-      `SELECT * FROM custom_workout_result WHERE user_id = ? AND ${NOT_DELETED} ORDER BY completed_at DESC;`,
+      `SELECT r.* FROM custom_workout_result r
+        WHERE r.user_id = ?
+          AND (r.deleted_at IS NULL OR EXISTS (
+                SELECT 1 FROM custom_workout w
+                 WHERE w.deleted_at IS NOT NULL
+                   AND w.deleted_at = r.deleted_at
+                   AND (w.id = r.custom_workout_id
+                        OR (r.custom_workout_uuid IS NOT NULL AND w.uuid = r.custom_workout_uuid))))
+        ORDER BY r.completed_at DESC;`,
       userId
     );
     return rows.map(toCustomWorkoutResult);

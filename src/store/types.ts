@@ -1,4 +1,4 @@
-import { User, Settings, Chronicle, MonsterProgress, WorkoutResult, Equipment, TimerPreset, TimerResult, TimerRound, CustomHuntPreset, Workout, CustomWorkout, CustomWorkoutExercise, CustomWorkoutResult, StopwatchResult, Achievement, ExtraExerciseSet } from '../models';
+import { User, Settings, Chronicle, MonsterProgress, WorkoutResult, Equipment, TimerPreset, TimerResult, TimerRound, CustomHuntPreset, Workout, CustomWorkout, CustomWorkoutExercise, CustomWorkoutResult, CustomWorkoutBreakdownEntry, StopwatchResult, Achievement, ExtraExerciseSet } from '../models';
 import { HuntRank } from '../utils/huntRank';
 import { XPBreakdown } from '../../engines/progress/progressionEngine';
 import { ExerciseStats, WeaknessProfile } from '../utils/exerciseStats';
@@ -373,6 +373,8 @@ export interface TimerSlice {
     totalDurationSeconds: number;
     weightKg: number | null;
   }) => Promise<TimerResult>;
+  /** Correction Sprint 3: every completed Interval Timer session — Journal and training time only; never Hunt progress. */
+  getAllTimerResults: () => Promise<TimerResult[]>;
 }
 
 /**
@@ -439,7 +441,7 @@ export interface CustomWorkoutSlice {
     rounds?: number;
     restSeconds?: number;
     totalReps?: number;
-    exerciseBreakdown?: { name: string; totalReps: number }[];
+    exerciseBreakdown?: CustomWorkoutBreakdownEntry[];
   }) => Promise<CustomWorkoutResult>;
   /** Journal integration (§9): every Custom Workout result for this user, for the Journal/Statistics "Training Sessions" list — see ChronicleScreen. Never affects monster XP/rank/progression; this is purely a read. */
   getAllCustomWorkoutResults: () => Promise<CustomWorkoutResult[]>;

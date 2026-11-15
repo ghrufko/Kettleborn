@@ -20,9 +20,12 @@ import { groupWorkoutPresentation } from '../../utils/workoutPresentation';
 import { HuntRank } from '../../utils/huntRank';
 import type { Exercise, Workout, WorkoutResult } from '../../models';
 import { getEncounterSnapshots, EncounterSnapshot } from '../../utils/encounterSnapshot';
-import { classifyWorkoutStructure } from '../../utils/customWorkoutStructure';
 import { getCustomHuntModel } from '../../utils/customHuntModel';
 import { PhaseSummary } from '../../components/workout/PhaseSummary';
+import { WorkoutBlocks } from '../../components/workout/WorkoutBlocks';
+import { getWorkoutBlocks, hasRepeatingSections } from '../../utils/workoutBlocks';
+import { EquipmentIcon } from '../../components/monster/EquipmentIcon';
+import { getMonsterEquipmentRule } from '../../utils/equipmentRules';
 import { convertKgToDisplay, formatWeightPair } from '../../utils/weight';
 import { useAppStore } from '../../store';
 import { colors, fontFamily, fontSize, lineHeight, spacing, glow } from '../../theme';
@@ -88,6 +91,10 @@ function describeStructure(workout: Workout): string {
     const rounds = model.layout === 'inline' ? workout.sections?.length ?? workout.rounds : 1;
     return rounds > 1 ? `${rounds} rounds · ${phases}` : phases;
   }
+  // Left/Right round pairs (The Fallen) are counted the way their workout
+  // block reads them — "5 rounds each side", not 10 rounds.
+  const sidedMeta = hasRepeatingSections(workout) ? getWorkoutBlocks(workout)[0]?.meta : null;
+  if (sidedMeta && /each side$/.test(sidedMeta)) return sidedMeta;
   const unit = (workout.stepLabel ?? 'Round').toLowerCase();
   const base = `${workout.rounds} ${unit}${workout.rounds === 1 ? '' : 's'}`;
   if (workout.stepLabel === 'Rung' && workout.sections?.length) {
@@ -95,16 +102,6 @@ function describeStructure(workout: Workout): string {
     return maxRung > 0 ? `${base} · max rung ${maxRung}` : base;
   }
   return base;
-}
-
-function exerciseQuantity(exercise: Exercise): string {
-  return exercise.targetReps
-    ? `${exercise.targetReps} reps`
-    : exercise.targetSteps
-      ? `${exercise.targetSteps} steps`
-      : exercise.targetDistanceFt
-        ? `${exercise.targetDistanceFt} ft`
-        : '';
 }
 
 /**
@@ -136,16 +133,6 @@ function EncounterWorkoutCard({
         : contentEngine.getExerciseLibraryEntryByName(exercise.name);
   const isLadder = workout.stepLabel === 'Rung';
   const structure = isLadder ? [] : groupWorkoutPresentation(workout);
-  // A workout of distinct sections (Behemoth's three phases) lists each
-  // section with its own quantities; a ladder lists its movements once
-  // (its reps are the rungs — see the Structure row); anything else
-  // lists its exercise list, as this card always has.
-  const sections = !isLadder && classifyWorkoutStructure(workout) === 'fixed-sectioned' && workout.sections?.length
-    ? workout.sections
-    : [{ label: null as string | null, exercises: isLadder
-        ? workout.exercises.filter((exercise, index, all) =>
-            all.findIndex((candidate) => (candidate.libraryExerciseId ?? candidate.name) === (exercise.libraryExerciseId ?? exercise.name)) === index)
-        : workout.exercises }];
   return (
     <GlassCard style={styles.progressCard}>
       <Text style={styles.sectionLabel}>{title}</Text>
@@ -162,36 +149,18 @@ function EncounterWorkoutCard({
       ) : structure.length ? (
         <WorkoutStructure groups={structure} compact />
       ) : (
-        sections.map((section, sectionIndex) => (
-          <View key={section.label ?? `section-${sectionIndex}`}>
-            {section.label ? <Text style={styles.encounterSectionLabel}>{section.label}</Text> : null}
-            {section.exercises.map((exercise) => {
-              const libraryEntry = libraryEntryFor(exercise);
-              return (
-                <Pressable
-                  key={exercise.id}
-                  disabled={!libraryEntry}
-                  onPress={() => libraryEntry && onExercisePress(libraryEntry.id)}
-                  style={styles.statRow}
-                >
-                  {/* Label + optional info icon stay ONE child of statRow so
-                      the value keeps the far edge (see the right-alignment
-                      note this card has always followed). */}
-                  <View style={styles.statLabelWithIcon}>
-                    <Text style={styles.statLabel}>{exercise.displayName ?? exercise.name}</Text>
-                    {libraryEntry ? (
-                      <Ionicons name="information-circle-outline" size={16} color={colors.text.muted} />
-                    ) : null}
-                  </View>
-                  {workout.stepLabel === 'Rung' ? null : (
-                    <Text style={styles.statValue}>{exerciseQuantity(exercise)}</Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-        ))
+        // Correction Sprint 3: every other workout reads the way The
+        // Sovereign's does — blocks of numbered movements under a heading
+        // with their repeat count (see getWorkoutBlocks).
+        <WorkoutBlocks
+          workout={workout}
+          onExercisePress={(exercise) => {
+            const entry = libraryEntryFor(exercise);
+            if (entry) onExercisePress(entry.id);
+          }}
+        />
       )}
+      {rows.length > 0 ? <View style={styles.encounterRowsDivider} /> : null}
       {rows.map((row) => (
         <View key={row.label} style={styles.statRow}>
           <Text style={styles.statLabel}>{row.label}</Text>
@@ -331,6 +300,7 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
     return getHuntDisplayState(hunt, progress?.huntsCompleted ?? 0, isPreviousHuntCompleted) === 'available';
   });
   const firstHunt = monster.hunts.find((h) => h.order === 1);
+  const equipmentRule = getMonsterEquipmentRule(monster, (id) => contentEngine.getWorkout(id));
   const firstWorkout = firstHunt?.workoutId ? contentEngine.getWorkout(firstHunt.workoutId) : undefined;
   const huntsCompleted = progress?.huntsCompleted ?? 0;
   const huntsTotal = progress?.huntsTotal ?? monster.hunts.length;
@@ -371,10 +341,15 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
 
         <Text style={styles.name}>{monster.name}</Text>
         {monster.title !== monster.name ? <Text style={styles.title}>{monster.title}</Text> : null}
-        <View style={[styles.personalityPill, { borderColor: personality.accentColor }]}>
-          <Text style={[styles.personalityText, { color: personality.accentColor }]}>
-            {personality.label}
-          </Text>
+        <View style={styles.badgeRow}>
+          <View style={[styles.personalityPill, { borderColor: personality.accentColor }]}>
+            <Text style={[styles.personalityText, { color: personality.accentColor }]}>
+              {personality.label}
+            </Text>
+          </View>
+          {/* Equipment (Correction Sprint 3): the same 1KB / 2KB mark as the
+              monster's card on the Hunts screen, from the same rule. */}
+          {equipmentRule ? <EquipmentIcon rule={equipmentRule} variant="inline" /> : null}
         </View>
         {defeated ? (
           <View style={styles.defeatedBadge}>
@@ -741,8 +716,15 @@ const styles = StyleSheet.create({
     color: colors.bronze.base,
     marginTop: spacing.xxs,
   },
-  personalityPill: {
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: spacing.xs,
     marginTop: spacing.xs,
+  },
+  personalityPill: {
     borderWidth: 1,
     borderRadius: 999,
     paddingHorizontal: spacing.sm,
@@ -793,11 +775,10 @@ const styles = StyleSheet.create({
     color: colors.text.muted,
     marginTop: spacing.sm,
   },
-  encounterSectionLabel: {
+  encounterRowsDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border.hairlineStrong,
     marginTop: spacing.sm,
-    fontFamily: fontFamily.bodySemiBold,
-    fontSize: fontSize.sm,
-    color: colors.bronze.active,
   },
   previewSubtitle: {
     fontFamily: fontFamily.bodySemiBold,
@@ -825,16 +806,6 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.bodyRegular,
     fontSize: fontSize.base,
     color: colors.text.secondary,
-  },
-  // Wraps the label with its optional info icon as ONE flex:1 child of
-  // statRow — see the comment at this style's call site for why this
-  // must never be two separate siblings next to statValue.
-  statLabelWithIcon: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
   },
   statValue: {
     fontFamily: fontFamily.monoBold,

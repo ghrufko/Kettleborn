@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TextInput, Pressable } from 'react-
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { TimerStackParamList } from '../../navigation/types';
-import { Header, Button, GlassCard } from '../../components/core';
+import { Header, Button, GlassCard, AppBackground } from '../../components/core';
 import { contentEngine } from '../../../engines/content';
 import { useAppStore } from '../../store';
 import { CustomWorkoutExercise } from '../../models';
@@ -144,7 +144,7 @@ export function CustomWorkoutBuilderScreen({ route, navigation }: Props) {
   };
 
   return (
-    <View style={styles.container}>
+    <AppBackground style={styles.container}>
       <Header title="Custom Workout" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         <GlassCard style={styles.section}>
@@ -254,8 +254,8 @@ export function CustomWorkoutBuilderScreen({ route, navigation }: Props) {
           <View style={styles.settingsRow}>
             <Text style={styles.settingsLabel}>Kettlebells</Text>
             <View style={styles.miniToggleGroup}>
-              <MiniToggle label="1" value={gearCount === 1} onToggle={() => setGearCount(1)} />
-              <MiniToggle label="2" value={gearCount === 2} onToggle={() => setGearCount(2)} />
+              <MiniToggle label="1KB" value={gearCount === 1} onToggle={() => setGearCount(1)} />
+              <MiniToggle label="2KB" value={gearCount === 2} onToggle={() => setGearCount(2)} />
             </View>
           </View>
 
@@ -406,12 +406,12 @@ export function CustomWorkoutBuilderScreen({ route, navigation }: Props) {
           style={styles.startButton}
         />
       </View>
-    </View>
+    </AppBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.void.base },
+  container: { flex: 1 },
   content: { padding: spacing.md, paddingBottom: spacing.xl },
   section: { marginBottom: spacing.md },
   sectionLabel: {
@@ -499,11 +499,13 @@ const styles = StyleSheet.create({
   miniToggleText: { fontFamily: fontFamily.monoBold, fontSize: fontSize.sm, color: colors.text.muted },
   miniToggleTextActive: { color: colors.bronze.base },
   weightStepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  // A fixed width: on web a TextInput otherwise takes the browser's default
+  // text-field width, which pushed the "+" button off a 360pt screen.
   weightInputCompact: {
     fontFamily: fontFamily.monoBold,
     fontSize: fontSize.sm,
     color: colors.text.primary,
-    minWidth: 44,
+    width: 52,
     textAlign: 'center',
     borderBottomWidth: 1,
     borderBottomColor: colors.border.hairline,

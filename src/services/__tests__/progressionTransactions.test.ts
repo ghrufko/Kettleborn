@@ -294,11 +294,13 @@ test('equipment sync_key (D8): default bells keep their fixed key on re-seed; a 
   assert.equal(bell.sync_key, bell.uuid);
 });
 
-test('custom workout delete marks the workout and its completed results deleted — Journal hides them, history is kept', async () => {
+test('custom workout delete marks the workout and its completed results deleted — the template is gone, its history stays readable', async () => {
   await CustomWorkoutRepository.delete('custom-workout-1755000000000');
   assert.deepEqual(await CustomWorkoutRepository.getAll(U), []);
   assert.equal(await CustomWorkoutRepository.getById('custom-workout-1755000000000'), null);
-  assert.deepEqual(await CustomWorkoutRepository.getAllForUser(U), []);
+  // Correction Sprint 3: completed sessions are training history, kept
+  // when their template is deleted (the markers below are unchanged).
+  assert.equal((await CustomWorkoutRepository.getAllForUser(U)).length, 2);
   assert.equal(count('SELECT COUNT(*) n FROM custom_workout_result WHERE deleted_at IS NOT NULL'), 2);
   assert.equal(count('SELECT COUNT(*) n FROM custom_workout WHERE deleted_at IS NOT NULL'), 1);
 });

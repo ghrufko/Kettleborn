@@ -1,8 +1,8 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { TimerStackParamList } from '../../navigation/types';
-import { Header, Button, GlassCard } from '../../components/core';
+import { Header, Button, GlassCard, AppBackground, ConfirmDialog } from '../../components/core';
 import { ProgressBar } from '../../components/progress';
 import { TimerWidget } from '../../components/workout';
 import { contentEngine } from '../../../engines/content';
@@ -38,12 +38,12 @@ export function TimerRunScreen({ route, navigation }: Props) {
 
   if (!preset) {
     return (
-      <View style={styles.container}>
+      <AppBackground style={styles.container}>
         <Header title="Not Found" onBack={() => navigation.goBack()} />
         <View style={styles.missingState}>
           <Text style={styles.missingText}>This timer could not be found.</Text>
         </View>
-      </View>
+      </AppBackground>
     );
   }
 
@@ -63,6 +63,7 @@ interface TimerRunSessionProps {
 
 function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
   const [isSaving, setIsSaving] = useState(false);
+  const [quitDialogVisible, setQuitDialogVisible] = useState(false);
   const keepScreenAwake = useAppStore((state) => state.settings?.keepScreenAwake ?? false);
   useConditionalKeepAwake(keepScreenAwake);
 
@@ -88,7 +89,10 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
   const isCountingDown = session.currentStep.interval.type === 'timed' || session.currentStep.interval.type === 'random';
   const isManualType = session.currentStep.interval.type === 'reps' || session.currentStep.interval.type === 'open';
 
+  // Only a timer that ran to completion is ever saved (Finish exists only
+  // then); End/Back before that saves nothing.
   const handleFinish = async () => {
+    if (isSaving || !session.isComplete) return;
     setIsSaving(true);
     try {
       await onSave({
@@ -103,15 +107,20 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
     }
   };
 
+  // Correction Sprint 3: the in-app ConfirmDialog, not Alert.alert —
+  // Alert.alert is an empty function on the web build, so End did nothing
+  // in the PWA. A finished timer has nothing left to lose, so Back simply
+  // leaves; otherwise nothing is saved and the screen closes on confirm.
   const handleQuit = () => {
-    Alert.alert('End Timer?', 'This session will not be saved.', [
-      { text: 'Keep Going', style: 'cancel' },
-      { text: 'End', style: 'destructive', onPress: onExit },
-    ]);
+    if (session.isComplete) {
+      onExit();
+      return;
+    }
+    setQuitDialogVisible(true);
   };
 
   return (
-    <View style={styles.container}>
+    <AppBackground style={styles.container}>
       <Header title={preset.name} onBack={handleQuit} />
       <ScrollView contentContainerStyle={styles.content}>
         <ProgressBar
@@ -197,14 +206,25 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
           )}
         </View>
       </ScrollView>
-    </View>
+      <ConfirmDialog
+        visible={quitDialogVisible}
+        title="End Timer?"
+        message="This session will not be saved."
+        cancelLabel="Keep Going"
+        confirmLabel="End"
+        onCancel={() => setQuitDialogVisible(false)}
+        onConfirm={() => {
+          setQuitDialogVisible(false);
+          onExit();
+        }}
+      />
+    </AppBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.void.base,
   },
   content: {
     alignItems: 'center',
@@ -267,6 +287,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   completeTitle: {
+    textAlign: 'center',
     fontFamily: fontFamily.displayBold,
     fontSize: fontSize.xl,
     color: colors.gold,

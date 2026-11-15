@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TextInput, Pressable } from 'react-
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { TimerStackParamList } from '../../navigation/types';
-import { Header, Button, GlassCard } from '../../components/core';
+import { Header, Button, GlassCard, AppBackground } from '../../components/core';
 import { contentEngine } from '../../../engines/content';
 import { useAppStore } from '../../store';
 import { TimerRound, TimerInterval } from '../../models';
@@ -175,7 +175,7 @@ export function TimerBuilderScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={styles.container}>
+    <AppBackground style={styles.container}>
       <Header title="New Timer" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content}>
         <TextInput
@@ -307,12 +307,12 @@ export function TimerBuilderScreen({ navigation }: Props) {
           style={styles.saveButton}
         />
       </View>
-    </View>
+    </AppBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.void.base },
+  container: { flex: 1 },
   content: { padding: spacing.md, paddingBottom: spacing.xxl, gap: spacing.sm },
   nameInput: {
     fontFamily: fontFamily.displayBold,

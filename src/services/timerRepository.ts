@@ -108,6 +108,22 @@ export const TimerRepository = {
     });
   },
 
+  /**
+   * Every completed Interval Timer session for this user, newest first
+   * (Correction Sprint 3: Journal "Interval Timers" and training time).
+   * A row is only ever written when a timer runs to completion (Finish
+   * after the last interval), so every row is a completed session; a
+   * preset's deletion leaves its results untouched.
+   */
+  async getResultsForUser(userId: string): Promise<TimerResult[]> {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<TimerResultRow>(
+      'SELECT * FROM timer_result WHERE user_id = ? ORDER BY completed_at DESC;',
+      userId
+    );
+    return rows.map(toTimerResult);
+  },
+
   async saveResult(result: TimerResult): Promise<void> {
     const db = await getDatabase();
     const uuid = newUuid();
