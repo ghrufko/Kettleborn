@@ -2,6 +2,7 @@ import type { Exercise, ExerciseLibraryEntry, ExtraExerciseSet, Workout, Workout
 import { buildCustomWorkout, getStructuralControlConfig } from './customWorkoutStructure';
 import { getExerciseBreakdown } from './exerciseBreakdown';
 import { applyGearVariants } from './equipmentRules';
+import { withEncounterWindow } from './roundTiming';
 import type { ExerciseBreakdownEntry } from './exerciseBreakdown';
 
 /**
@@ -41,6 +42,39 @@ export function exerciseAsOf(exercise: Exercise, completedAt: string): Exercise 
 
 /** The canonical workout as it was authored when `completedAt` happened. */
 export function workoutAsOf(workout: Workout, completedAt: string): Workout {
+  // A step-list revision (Workout.structureRevision): a result from before
+  // it performed the previous list of steps.
+  const revision = workout.structureRevision;
+  if (revision && completedAt < revision.since) {
+    // Everything the revision changed goes back to how it was then — and a
+    // Chain + Complex workout was not yet one inline round.
+    const restructured = revision.previousRounds !== undefined || !!revision.previousSections;
+    workout = {
+      ...workout,
+      exercises: revision.previousExercises ?? workout.exercises,
+      sections: revision.previousSections ?? workout.sections,
+      rounds: revision.previousRounds ?? workout.rounds,
+      phaseLayout: restructured ? undefined : workout.phaseLayout,
+      structureRevision: undefined,
+    };
+    // A workout that was not an EMOM then (Leviathan rested between rounds).
+    if (revision.previousEmomSeconds !== undefined) {
+      workout = {
+        ...workout,
+        emomSeconds: revision.previousEmomSeconds ?? undefined,
+        emomMode: revision.previousEmomSeconds === null ? undefined : workout.emomMode,
+        encounterEmomSeconds: revision.previousEmomSeconds === null ? undefined : workout.encounterEmomSeconds,
+      };
+    }
+    if (revision.previousTargetTimeSeconds !== undefined) {
+      workout = { ...workout, targetTimeSeconds: revision.previousTargetTimeSeconds };
+    }
+  }
+  // The Crooked's "Another arm" reading (both arms recorded) starts at its
+  // `since`; an earlier result keeps the one-arm reading it always had.
+  if (workout.repeatOnOtherArm && completedAt < workout.repeatOnOtherArm.since) {
+    workout = { ...workout, repeatOnOtherArm: undefined };
+  }
   const hasRevision = (exercises: Exercise[] | undefined) => !!exercises?.some((exercise) => exercise.previousVersion);
   if (!hasRevision(workout.exercises) && !workout.sections?.some((section) => hasRevision(section.exercises))) {
     return workout;
@@ -63,6 +97,12 @@ export function workoutAsOf(workout: Workout, completedAt: string): Workout {
  * workout — the same fallback encounterLock.ts already documents.
  */
 export function getPerformedWorkout(result: WorkoutResult, canonicalWorkout: Workout): Workout {
+  // An EMOM encounter runs its own window, and a fixed EMOM's target is
+  // rounds × window — the same rule completion ranked it with (roundTiming.ts).
+  return withEncounterWindow(performedWorkoutStructure(result, canonicalWorkout), result.huntId);
+}
+
+function performedWorkoutStructure(result: WorkoutResult, canonicalWorkout: Workout): Workout {
   // A flexible-equipment workout (Behemoth, The Duelist) done with one bell
   // used the one-bell variants of its double-bell steps.
   const base = applyGearVariants(

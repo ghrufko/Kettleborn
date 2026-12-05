@@ -50,8 +50,8 @@ const EQUIPMENT: Record<string, 'fixed-1' | 'fixed-2' | 'flexible'> = {
   ares: 'fixed-2', // The Breaking
   descent: 'fixed-2',
   ravager: 'fixed-2',
-  behemoth: 'flexible',
-  chimera: 'flexible', // The Duelist
+  behemoth: 'fixed-2',
+  chimera: 'fixed-2', // The Duelist — two-bell only since the Complex Corrections milestone
 };
 
 test('every listed monster has exactly the requested 1KB / 2KB / either rule', () => {
@@ -74,11 +74,13 @@ test('the player-facing equipment label is only ever 1KB, 2KB, or "1KB / 2KB" fo
   assert.doesNotMatch(source, /'1 or 2'|'2 KB'|'1 KB'/);
 });
 
-test('a flexible workout done with one bell swaps to its one-bell movements; two bells keeps the authored ones', () => {
+test('a one-bell hunt from when Behemoth / The Duelist were flexible reads with its one-bell movements; two bells keeps the authored ones', () => {
   for (const monsterId of ['behemoth', 'chimera']) {
     const workout = workoutOf(monsterId);
     const two = E.applyGearVariants(workout, 2);
-    const one = E.applyGearVariants(workout, 1);
+    // Two-bell only now (Complex Corrections milestone): a new hunt never swaps.
+    assert.equal(E.applyGearVariants(workout, 1), workout, `${monsterId}: no one-bell option any more`);
+    const one = E.applyGearVariants(workout, 1, '2026-11-20T09:00:00.000Z');
     assert.equal(two, workout, `${monsterId}: two bells is the authored workout`);
     const steps = (w: any) => [...w.exercises, ...(w.sections ?? []).flatMap((section: any) => section.exercises)];
     const names = (w: any) => steps(w).map((exercise: any) => exercise.name).join('|');

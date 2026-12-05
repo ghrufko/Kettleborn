@@ -20,6 +20,7 @@ import { calculateHuntXP, getLevelForTotalXP } from '../../engines/progress/prog
 import { getExerciseBreakdown } from '../utils/exerciseBreakdown';
 import { addExtraSetsToBreakdown } from '../utils/resultWorkout';
 import { applyGearVariants, resolveGearCount } from '../utils/equipmentRules';
+import { withEncounterWindow } from '../utils/roundTiming';
 import { getWorkoutActualExercises } from '../utils/workoutPresentation';
 import { mergeCustomWorkoutExerciseStats } from '../utils/customWorkoutStats';
 import {
@@ -115,7 +116,9 @@ export const createWorkoutSlice: StateCreator<AppStore, [], [], WorkoutSlice> = 
     // incompatible override (see equipmentRules.ts). A flexible workout done
     // with one bell runs its one-bell variants.
     const gearCount = resolveGearCount(canonicalWorkout, actualGearCount === 1 || actualGearCount === 2 ? actualGearCount : undefined);
-    const workout = applyGearVariants(customWorkout ?? canonicalWorkout, gearCount);
+    // An EMOM encounter runs its own window, and a fixed EMOM is ranked
+    // against rounds × window (Leviathan: 900 / 750 / 600 s) — roundTiming.ts.
+    const workout = withEncounterWindow(applyGearVariants(customWorkout ?? canonicalWorkout, gearCount), huntId);
 
     // Player-entered weight for this specific Hunt (Hunt Brief), falling
     // back to the workout's content-authored recommendation when not
@@ -275,8 +278,12 @@ export const createWorkoutSlice: StateCreator<AppStore, [], [], WorkoutSlice> = 
     // rounds sum, so a "legacy repeated Chain" workout (e.g. Atlas) no
     // longer double-counts — identical output for every other workout.
     const actualExercises = getWorkoutActualExercises(workout, actualRounds);
+    // Complex Corrections milestone: xpRepFactor keeps a step's XP on its
+    // previous basis when only its statistics changed — The Duelist's
+    // Left ×5 + Right ×5 (10 reps in statistics) still count as the one
+    // ×5/hand step they replaced, so the reward stays 150 reps, not 175.
     const workoutTotalReps = actualExercises.reduce(
-      (sum, exercise) => sum + (exercise.targetReps ?? 0) * (exercise.cycles ?? 1),
+      (sum, exercise) => sum + (exercise.targetReps ?? 0) * (exercise.cycles ?? 1) * (exercise.xpRepFactor ?? 1),
       0
     );
     const xp = calculateHuntXP({

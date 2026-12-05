@@ -1,8 +1,9 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NavigationProp, useFocusEffect, useNavigation } from '@react-navigation/native';
-import { Header, GlassCard, AppBackground } from '../../components/core';
+import { Header, GlassCard, AppBackground, Button } from '../../components/core';
+import { TrainingAnalysisModal } from '../../components/chronicle/TrainingAnalysisModal';
 import { useAppStore } from '../../store';
 import { contentEngine } from '../../../engines/content';
 import { groupResultsByDay } from '../../utils/timeline';
@@ -10,7 +11,7 @@ import { getHuntRank } from '../../utils/huntRank';
 import { getWeeklySummary, getMonthlySummary, getTrainingCalendar } from '../../utils/chronicleSummary';
 import { ExerciseStats, WeaknessProfile } from '../../utils/exerciseStats';
 import { getLongestSilenceDays, getMostDangerousOpponent } from '../../utils/chronicleStory';
-import { convertKgToDisplay, formatVolume, formatWeightPair } from '../../utils/weight';
+import { convertDisplayToKg, convertKgToDisplay, formatVolume, formatWeightPair } from '../../utils/weight';
 import { formatCount } from '../../utils/countFormat';
 import { getPerformedWorkout } from '../../utils/resultWorkout';
 import { formatExerciseRecord, getExerciseRecordParts } from '../../utils/exerciseRecordFormat';
@@ -60,6 +61,14 @@ export function ChronicleScreen() {
   const [stopwatchResults, setStopwatchResults] = useState<StopwatchResult[]>([]);
   const [timerResults, setTimerResults] = useState<TimerResult[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // Correction Sprint 4: AI Training Analysis — built from the records
+  // this screen already loaded, plus the player's own kettlebells.
+  const [analysisOpen, setAnalysisOpen] = useState(false);
+  const equipment = useAppStore((state) => state.equipment);
+  const ownedKettlebellsKg = useMemo(
+    () => equipment.filter((item) => item.type === 'kettlebell' && item.owned).map((item) => convertDisplayToKg(item.weight, item.unit)),
+    [equipment]
+  );
 
   // useFocusEffect (not a plain useEffect) so this re-fetches every time the
   // Journal tab regains focus, not just on first mount — this screen stays
@@ -173,6 +182,11 @@ export function ChronicleScreen() {
           </View>
           <Text style={styles.statFootnote}>All training — time includes Interval Timers</Text>
         </GlassCard>
+
+        <View>
+          <Button label="Analyze My Training" variant="secondary" onPress={() => setAnalysisOpen(true)} disabled={isLoading} />
+          <Text style={styles.analysisCaption}>Copy a coaching prompt with your real data for any AI assistant</Text>
+        </View>
 
         {isLoading ? (
           <View style={styles.loadingRow}>
@@ -496,11 +510,27 @@ export function ChronicleScreen() {
           </>
         ) : null}
       </ScrollView>
+      <TrainingAnalysisModal
+        visible={analysisOpen}
+        onClose={() => setAnalysisOpen(false)}
+        huntResults={allResults}
+        customResults={customWorkoutResults}
+        timerResults={timerResults}
+        stopwatchResults={stopwatchResults}
+        ownedKettlebellsKg={ownedKettlebellsKg}
+      />
     </AppBackground>
   );
 }
 
 const styles = StyleSheet.create({
+  analysisCaption: {
+    marginTop: spacing.xxs,
+    fontFamily: fontFamily.bodyRegular,
+    fontSize: fontSize.xs,
+    color: colors.text.muted,
+    textAlign: 'center',
+  },
   container: {
     flex: 1,
   },

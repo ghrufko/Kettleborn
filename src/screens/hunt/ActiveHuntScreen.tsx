@@ -16,7 +16,8 @@ import { useWorkoutSession } from '../../../engines/session/useWorkoutSession';
 import type { RoundLap } from '../../../engines/session/useWorkoutSession';
 import { useBattleEngine, phaseLabel } from '../../../engines/battle/useBattleEngine';
 import { isOpenEndedWorkout } from '../../../engines/battle/battlePlan';
-import { applyGearVariants, resolveGearCount } from '../../utils/equipmentRules';
+import { applyGearVariants, normalizeSavedSetup, resolveGearCount } from '../../utils/equipmentRules';
+import { hasRestBetweenRounds, withEncounterWindow } from '../../utils/roundTiming';
 import { useAppStore } from '../../store';
 import { setHuntActive } from '../../services/sync/engine';
 import { getMonsterPortrait } from '../../constants/monsterPortraits';
@@ -32,7 +33,7 @@ import { useConditionalKeepAwake } from '../../utils/useConditionalKeepAwake';
 import { getCombatPersonality, getAtmosphericColor } from '../../utils/bossPersonality';
 import { restFlavorFor } from '../../utils/huntAtmosphere';
 import { getRoundStats } from '../../utils/roundStats';
-import { getWorkoutRoundExercises, groupWorkoutStructure, isAlternatingHandChain } from '../../utils/workoutPresentation';
+import { getWorkoutRoundExercises, groupWorkoutStructure, isAlternatingHandChain, sequenceEndNote } from '../../utils/workoutPresentation';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatCount } from '../../utils/countFormat';
 import { audioEngine } from '../../../engines/audio/AudioEngine';
@@ -116,7 +117,15 @@ function RoundExerciseList({
                   })}
                 </View>
               ) : onExercisePress ? (
-                <Pressable onPress={() => onExercisePress(exercise)} accessibilityRole="link">
+                <Pressable
+                  onPress={() => onExercisePress(exercise)}
+                  accessibilityRole="link"
+                  // The wrapper takes the name's place in the row, so it has
+                  // to flex and shrink too — otherwise a long name (The
+                  // Duelist's "… — Right") can't wrap and pushes its ×5 off
+                  // the card at 320 px.
+                  style={isLongCycle ? undefined : styles.roundExercisePressable}
+                >
                   <Text style={[styles.roundExerciseName, isLongCycle && styles.roundExerciseNameInline, textSize]}>
                     {name}
                   </Text>
@@ -281,7 +290,9 @@ export function ActiveHuntScreen({ route, navigation }: Props) {
   }
 
   const isLocked = !!hunt && isEncounterLocked(hunt) && hunt.order > 1;
-  const lockedConfig = isLocked ? lockState.lockedConfig : null;
+  // Same normalisation as Hunt Overview: an older one-bell setup for a
+  // two-bell-only workout launches with two bells (normalizeSavedSetup).
+  const lockedConfig = isLocked && lockState.lockedConfig && workout ? normalizeSavedSetup(workout, lockState.lockedConfig) : null;
 
   // Encounter Lock (Custom Hunt merge): order >= 2 uses ONLY the locked
   // config reconstructed from history above — every route param that
@@ -327,8 +338,12 @@ export function ActiveHuntScreen({ route, navigation }: Props) {
     workout,
     lockedConfig ? lockedConfig.gearCount : isCustomHunt ? (customGearCount as 1 | 2 | undefined) : undefined
   );
-  const effectiveWorkout = applyGearVariants(effectiveCustomWorkout ?? workout, effectiveGearCount);
-  const plannedRestSeconds = lockedConfig?.restSeconds ?? (isCustomHunt
+  // Complex Corrections milestone: an EMOM workout runs this encounter's
+  // own window (Leviathan 3:00 / 2:30 / 2:00) — canonical, Custom and
+  // locked alike — and an EMOM or no-rest workout never rests.
+  const effectiveWorkout = withEncounterWindow(applyGearVariants(effectiveCustomWorkout ?? workout, effectiveGearCount), hunt);
+  const restApplies = hasRestBetweenRounds(workout);
+  const plannedRestSeconds = !restApplies ? 0 : lockedConfig?.restSeconds ?? (isCustomHunt
     ? customRestSeconds ?? workout.restSeconds
     : hunt?.restSecondsOverride ?? workout.restSeconds);
   const effectiveMonster = effectiveCustomWorkout
@@ -426,9 +441,11 @@ export function ActiveHuntScreen({ route, navigation }: Props) {
             // for a canonical result — completeHunt already stores null
             // in that case, never needed for reconstruction.
             restSecondsUsed: effectiveIsCustomHunt
-              ? lockedConfig
-                ? lockedConfig.restSeconds
-                : customRestSeconds
+              ? !restApplies
+                ? 0
+                : lockedConfig
+                  ? lockedConfig.restSeconds
+                  : customRestSeconds
               : undefined,
             structuralValueUsed: effectiveIsCustomHunt
               ? lockedConfig
@@ -1253,7 +1270,7 @@ function ActiveHuntSession({
             <View style={styles.sequencePreviewBlock}>
               <Text style={styles.sequencePreviewLabel}>NEXT SEQUENCE</Text>
               {currentRoundStructure.length ? (
-                <WorkoutStructure groups={currentRoundStructure} />
+                <WorkoutStructure groups={currentRoundStructure} endNote={sequenceEndNote(workout)} />
               ) : (
                 <Text style={styles.sequencePreviewText} numberOfLines={3}>
                   {compactSequencePreview}{sequencePreviewRemainder ? `  ·  +${sequencePreviewRemainder} more` : ''}
@@ -1329,7 +1346,7 @@ function ActiveHuntSession({
                       showsVerticalScrollIndicator
                     >
                       {currentRoundStructure.length > 0 ? (
-                        <WorkoutStructure groups={currentRoundStructure} compact onExercisePress={onExercisePress} />
+                        <WorkoutStructure groups={currentRoundStructure} compact onExercisePress={onExercisePress} endNote={sequenceEndNote(workout)} />
                       ) : (
                         <RoundExerciseList exercises={currentRoundExercises} compact onExercisePress={onExercisePress} />
                       )}
@@ -1344,6 +1361,7 @@ function ActiveHuntSession({
                   {currentRoundStructure.length > 0 ? (
                     <WorkoutStructure
                       groups={currentRoundStructure}
+                      endNote={sequenceEndNote(workout)}
                       compact={exerciseListDensity !== 'normal'}
                       hud={exerciseListDensity !== 'dense'}
                       onExercisePress={onExercisePress}
@@ -1839,6 +1857,7 @@ const styles = StyleSheet.create({
   },
   inlineExerciseComponents: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   roundExerciseComponentName: { flex: 0 },
+  roundExercisePressable: { flex: 1, flexShrink: 1, minWidth: 0 },
   // Exercise names are read mid-set from arm's length: 20px (Cormorant's
   // small x-height read small at 16), wrapping onto a second line rather
   // than truncating a long name. A long round (compact, 5+ rows) steps

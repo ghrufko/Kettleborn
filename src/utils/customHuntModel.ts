@@ -41,6 +41,69 @@ export function isModelConfig(overrides: Record<string, number> | null | undefin
   return !!overrides && overrides[CONFIG_VERSION_KEY] === CONFIG_VERSION;
 }
 
+/**
+ * Correction Sprint 4: which step list (Workout.structureRevision.version)
+ * a model configuration's positional "step.N" keys refer to. Written only
+ * for a workout that has a structure revision.
+ */
+export const STRUCTURE_VERSION_KEY = '__s';
+
+/** Format markers, never step values. */
+export function isConfigMarkerKey(key: string): boolean {
+  return key === CONFIG_VERSION_KEY || key === STRUCTURE_VERSION_KEY;
+}
+
+/**
+ * Translates a configuration made before the workout's step list changed
+ * (Workout.structureRevision) into the current steps. A model
+ * configuration without the current STRUCTURE_VERSION_KEY addresses the
+ * previous list by position, so each key moves through
+ * `previousStepKeys` — The Duelist's old "step.3" (Snatch → Thruster
+ * ×5/hand) sets both its Left and Right steps, and old "step.4" (Switching
+ * Swing) is now "step.5". A configuration from before the Custom Hunt
+ * model is keyed by step id, so only ids that no longer exist move.
+ *
+ * Unchanged (the same object) for a workout without a revision, for a
+ * configuration already on the current version, and for null. Never
+ * mutates its input; applying it twice gives the same result.
+ */
+export function upgradeCustomHuntConfig<T extends Record<string, number> | null | undefined>(
+  workout: Pick<Workout, 'structureRevision'>,
+  overrides: T
+): T {
+  const revision = workout.structureRevision;
+  if (!revision || !overrides) return overrides;
+  const model = isModelConfig(overrides);
+  if (model && overrides[STRUCTURE_VERSION_KEY] === revision.version) return overrides;
+  const next: Record<string, number> = {};
+  for (const [key, value] of Object.entries(overrides)) {
+    if (isConfigMarkerKey(key)) {
+      if (key === CONFIG_VERSION_KEY) next[key] = value;
+      continue;
+    }
+    const isStepKey = key.startsWith('step.');
+    const targets = revision.previousStepKeys[key];
+    // Positional keys only move for a model config; id keys only for a legacy one.
+    if (targets && (model ? isStepKey : !isStepKey)) {
+      targets.forEach((target) => {
+        next[target] = value;
+      });
+    } else {
+      next[key] = value;
+    }
+  }
+  if (model) next[STRUCTURE_VERSION_KEY] = revision.version;
+  return next as T;
+}
+
+/** A model configuration ready to save or run: the format marker, and the workout's step-list version when it has one. */
+export function markCustomHuntConfig(workout: Pick<Workout, 'structureRevision'>, values: CustomHuntConfig): CustomHuntConfig {
+  const marked: CustomHuntConfig = { [CONFIG_VERSION_KEY]: CONFIG_VERSION, ...values };
+  delete marked[STRUCTURE_VERSION_KEY];
+  if (workout.structureRevision) marked[STRUCTURE_VERSION_KEY] = workout.structureRevision.version;
+  return marked;
+}
+
 // ------------------------------------------------------------------ labels
 
 const CHAIN_SUFFIX = /\s*\(Chain (\d+)\/(\d+)\)\s*$/i;
@@ -138,6 +201,13 @@ export interface TemplateModel {
 
 export interface LadderModel {
   kind: 'ladder';
+  /**
+   * 'pyramid' (Minotaur): the outer value is the top rung; every movement
+   * climbs to it and back down. 'crossing' (The Descent): the outer value
+   * is the number of rungs N; the first movement climbs 1 → N while the
+   * second descends N → 1.
+   */
+  shape: 'pyramid' | 'crossing';
   outer: OuterControl;
 }
 
@@ -232,7 +302,16 @@ function getPhasedModel(workout: Workout): PhasedModel | null {
   }
   if (!parsed) {
     parsed = parsePhases(getWorkoutActualExercises(workout, workout.rounds));
-    layout = 'pass-rounds';
+    // Complex Corrections milestone: a workout authored as ONE complete
+    // Chain + Complex round (The Sovereign, The Risen — phaseLayout
+    // 'inline') keeps its phases inside one round, no rest between them;
+    // the outer control is the number of complete rounds.
+    if (parsed && workout.phaseLayout === 'inline') {
+      layout = 'inline';
+      outer = { label: 'Rounds', canonical: workout.rounds, min: 1, max: Math.max(workout.rounds * 2, 5) };
+    } else {
+      layout = 'pass-rounds';
+    }
   }
   if (!parsed) return null;
 
@@ -397,9 +476,12 @@ function getTemplateModel(workout: Workout): TemplateModel {
 // ------------------------------------------------------------------ public API
 
 export function getCustomHuntModel(workout: Workout): CustomHuntModel {
+  if (workout.stepLabel === 'Rung' && workout.ladderShape === 'crossing') {
+    return { kind: 'ladder', shape: 'crossing', outer: { label: 'Rungs', canonical: workout.rounds, min: 2, max: workout.rounds * 2 } };
+  }
   if (workout.stepLabel === 'Rung') {
     const canonicalMaxRung = Math.ceil((workout.rounds + 1) / 2);
-    return { kind: 'ladder', outer: { label: 'Max Rung', canonical: canonicalMaxRung, min: 3, max: canonicalMaxRung * 2 } };
+    return { kind: 'ladder', shape: 'pyramid', outer: { label: 'Max Rung', canonical: canonicalMaxRung, min: 3, max: canonicalMaxRung * 2 } };
   }
   return getPhasedModel(workout) ?? getTemplateModel(workout);
 }
@@ -547,6 +629,31 @@ function buildLadderRungs(workout: Workout, maxRung: number): Workout {
   return finish(workout, { ...workout, rounds: sections.length, sections, exercises: sections[0].exercises });
 }
 
+/**
+ * A crossing ladder of `rungs` rungs (The Descent): rung r performs the
+ * climbing movement ×r and the descending one ×(rungs − r + 1). Which
+ * movement climbs is read from the canonical content (its reps rise from
+ * the first rung to the last), never assumed from its name.
+ */
+function buildCrossingLadder(workout: Workout, rungs: number): Workout {
+  const source = workout.sections!;
+  const template = source[0].exercises;
+  const last = source[source.length - 1].exercises;
+  const climbs = template.map((exercise, index) => (last[index]?.targetReps ?? 0) >= (exercise.targetReps ?? 0));
+  const sections = Array.from({ length: rungs }, (_, index) => {
+    const rung = index + 1;
+    return {
+      label: `Rung ${rung}`,
+      exercises: template.map((exercise, m) => ({
+        ...exercise,
+        id: `${exercise.id}-custom-${index}`,
+        targetReps: climbs[m] ? rung : rungs - rung + 1,
+      })),
+    };
+  });
+  return finish(workout, { ...workout, rounds: sections.length, sections, exercises: sections[0].exercises });
+}
+
 /** Total work (reps × cycles, carry steps) — the proportion the target time scales by. */
 function totalWork(workout: Workout): number {
   return getWorkoutActualExercises(workout, workout.rounds).reduce(
@@ -567,9 +674,11 @@ function finish(canonical: Workout, built: Workout): Workout {
  * the namespaced phase/step values (a missing key = canonical).
  */
 export function buildWorkoutFromModel(workout: Workout, structuralValue: number | null, config: CustomHuntConfig): Workout {
+  config = upgradeCustomHuntConfig(workout, config);
   const model = getCustomHuntModel(workout);
   if (model.kind === 'ladder') {
-    return buildLadderRungs(workout, outerValue(model, structuralValue) ?? model.outer.canonical);
+    const value = outerValue(model, structuralValue) ?? model.outer.canonical;
+    return model.shape === 'crossing' ? buildCrossingLadder(workout, value) : buildLadderRungs(workout, value);
   }
   return model.kind === 'phased'
     ? buildPhased(workout, model, structuralValue, config)
@@ -581,7 +690,7 @@ export function isCanonicalConfig(workout: Workout, structuralValue: number | nu
   const model = getCustomHuntModel(workout);
   const outer = model.outer ? outerValue(model, structuralValue) : null;
   if (model.outer && outer !== model.outer.canonical) return false;
-  return Object.keys(config).every((key) => key === CONFIG_VERSION_KEY);
+  return Object.keys(config).every(isConfigMarkerKey);
 }
 
 /** Human-readable description of a model config's non-canonical values, for the locked panel. */
@@ -589,6 +698,7 @@ export function describeConfig(
   workout: Workout,
   config: CustomHuntConfig
 ): { key: string; label: string; value: string }[] {
+  config = upgradeCustomHuntConfig(workout, config);
   const model = getCustomHuntModel(workout);
   const rows: { key: string; label: string; value: string }[] = [];
   if (model.kind === 'phased') {

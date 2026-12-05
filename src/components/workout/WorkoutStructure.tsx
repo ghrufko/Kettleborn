@@ -18,6 +18,8 @@ interface Props {
    */
   hud?: boolean;
   onExercisePress?: (exercise: Exercise) => void;
+  /** An instruction after the whole sequence ("Another arm" — sequenceEndNote), in the same gold as "→ SWITCH HANDS". */
+  endNote?: string | null;
 }
 
 function AlternatingHandChain({
@@ -86,7 +88,7 @@ function AlternatingHandChain({
 }
 
 /** Shared readable, numbered view of the authored chain/complex structure. */
-export function WorkoutStructure({ groups, compact = false, hud = false, onExercisePress }: Props) {
+export function WorkoutStructure({ groups, compact = false, hud = false, onExercisePress, endNote = null }: Props) {
   const navigation = useNavigation<any>();
   const nameStyle = [styles.exerciseName, compact && styles.exerciseNameCompact, hud && (compact ? styles.hudNameCompact : styles.hudName)];
   const targetStyle = [styles.target, compact && styles.targetCompact, hud && (compact ? styles.hudTargetCompact : styles.hudTarget)];
@@ -189,6 +191,7 @@ export function WorkoutStructure({ groups, compact = false, hud = false, onExerc
           </View>}
         </View>
       ))}
+      {endNote ? <Text style={[styles.transitionLabel, styles.endNote]}>→ {endNote}</Text> : null}
     </View>
   );
 }
@@ -237,4 +240,5 @@ const styles = StyleSheet.create({
   sequenceArrow: { fontFamily: fontFamily.bodyRegular, fontSize: fontSize.sm, color: colors.bronze.active },
   handTransition: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
   transitionLabel: { fontFamily: fontFamily.monoBold, fontSize: fontSize.xs, color: colors.bronze.active, letterSpacing: 0.5 },
+  endNote: { alignSelf: 'flex-end', marginTop: spacing.xxs },
 });

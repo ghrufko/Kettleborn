@@ -11,6 +11,9 @@
     ],
     "gearWeightKg": 20,
     "gearCount": 1,
+    "repeatOnOtherArm": {
+      "since": "2026-12-05T06:19:41.000Z"
+    },
     "rounds": 5,
     "restSeconds": 90,
     "roundBonusDamage": 0,
@@ -88,10 +91,12 @@
     "gearWeightKg": 20,
     "gearCount": 2,
     "rounds": 10,
-    "restSeconds": 3,
+    "restSeconds": 0,
+    "noRest": true,
     "roundBonusDamage": 60,
     "targetTimeSeconds": 1143,
     "stepLabel": "Rung",
+    "ladderShape": "crossing",
     "focus": [
       "Ladder Pacing",
       "Overhead Endurance",
@@ -123,7 +128,8 @@
             "name": "Long Cycle",
             "damageCoefficient": 16,
             "damageType": "per_rep",
-            "targetReps": 1
+            "targetReps": 1,
+            "libraryExerciseId": "long-cycle"
           },
           {
             "id": "descent-r1-renegade",
@@ -131,7 +137,8 @@
             "displayName": "Renegade",
             "damageCoefficient": 12,
             "damageType": "per_rep",
-            "targetReps": 10
+            "targetReps": 10,
+            "libraryExerciseId": "renegade-row"
           }
         ]
       },
@@ -143,7 +150,8 @@
             "name": "Long Cycle",
             "damageCoefficient": 16,
             "damageType": "per_rep",
-            "targetReps": 2
+            "targetReps": 2,
+            "libraryExerciseId": "long-cycle"
           },
           {
             "id": "descent-r2-renegade",
@@ -151,7 +159,8 @@
             "displayName": "Renegade",
             "damageCoefficient": 12,
             "damageType": "per_rep",
-            "targetReps": 9
+            "targetReps": 9,
+            "libraryExerciseId": "renegade-row"
           }
         ]
       },
@@ -163,7 +172,8 @@
             "name": "Long Cycle",
             "damageCoefficient": 16,
             "damageType": "per_rep",
-            "targetReps": 3
+            "targetReps": 3,
+            "libraryExerciseId": "long-cycle"
           },
           {
             "id": "descent-r3-renegade",
@@ -171,7 +181,8 @@
             "displayName": "Renegade",
             "damageCoefficient": 12,
             "damageType": "per_rep",
-            "targetReps": 8
+            "targetReps": 8,
+            "libraryExerciseId": "renegade-row"
           }
         ]
       },
@@ -183,7 +194,8 @@
             "name": "Long Cycle",
             "damageCoefficient": 16,
             "damageType": "per_rep",
-            "targetReps": 4
+            "targetReps": 4,
+            "libraryExerciseId": "long-cycle"
           },
           {
             "id": "descent-r4-renegade",
@@ -191,7 +203,8 @@
             "displayName": "Renegade",
             "damageCoefficient": 12,
             "damageType": "per_rep",
-            "targetReps": 7
+            "targetReps": 7,
+            "libraryExerciseId": "renegade-row"
           }
         ]
       },
@@ -203,7 +216,8 @@
             "name": "Long Cycle",
             "damageCoefficient": 16,
             "damageType": "per_rep",
-            "targetReps": 5
+            "targetReps": 5,
+            "libraryExerciseId": "long-cycle"
           },
           {
             "id": "descent-r5-renegade",
@@ -211,7 +225,8 @@
             "displayName": "Renegade",
             "damageCoefficient": 12,
             "damageType": "per_rep",
-            "targetReps": 6
+            "targetReps": 6,
+            "libraryExerciseId": "renegade-row"
           }
         ]
       },
@@ -223,7 +238,8 @@
             "name": "Long Cycle",
             "damageCoefficient": 16,
             "damageType": "per_rep",
-            "targetReps": 6
+            "targetReps": 6,
+            "libraryExerciseId": "long-cycle"
           },
           {
             "id": "descent-r6-renegade",
@@ -231,7 +247,8 @@
             "displayName": "Renegade",
             "damageCoefficient": 12,
             "damageType": "per_rep",
-            "targetReps": 5
+            "targetReps": 5,
+            "libraryExerciseId": "renegade-row"
           }
         ]
       },
@@ -243,7 +260,8 @@
             "name": "Long Cycle",
             "damageCoefficient": 16,
             "damageType": "per_rep",
-            "targetReps": 7
+            "targetReps": 7,
+            "libraryExerciseId": "long-cycle"
           },
           {
             "id": "descent-r7-renegade",
@@ -251,7 +269,8 @@
             "displayName": "Renegade",
             "damageCoefficient": 12,
             "damageType": "per_rep",
-            "targetReps": 4
+            "targetReps": 4,
+            "libraryExerciseId": "renegade-row"
           }
         ]
       },
@@ -263,7 +282,8 @@
             "name": "Long Cycle",
             "damageCoefficient": 16,
             "damageType": "per_rep",
-            "targetReps": 8
+            "targetReps": 8,
+            "libraryExerciseId": "long-cycle"
           },
           {
             "id": "descent-r8-renegade",
@@ -271,7 +291,8 @@
             "displayName": "Renegade",
             "damageCoefficient": 12,
             "damageType": "per_rep",
-            "targetReps": 3
+            "targetReps": 3,
+            "libraryExerciseId": "renegade-row"
           }
         ]
       },
@@ -283,7 +304,8 @@
             "name": "Long Cycle",
             "damageCoefficient": 16,
             "damageType": "per_rep",
-            "targetReps": 9
+            "targetReps": 9,
+            "libraryExerciseId": "long-cycle"
           },
           {
             "id": "descent-r9-renegade",
@@ -291,7 +313,8 @@
             "displayName": "Renegade",
             "damageCoefficient": 12,
             "damageType": "per_rep",
-            "targetReps": 2
+            "targetReps": 2,
+            "libraryExerciseId": "renegade-row"
           }
         ]
       },
@@ -303,7 +326,8 @@
             "name": "Long Cycle",
             "damageCoefficient": 16,
             "damageType": "per_rep",
-            "targetReps": 10
+            "targetReps": 10,
+            "libraryExerciseId": "long-cycle"
           },
           {
             "id": "descent-r10-renegade",
@@ -311,7 +335,8 @@
             "displayName": "Renegade",
             "damageCoefficient": 12,
             "damageType": "per_rep",
-            "targetReps": 1
+            "targetReps": 1,
+            "libraryExerciseId": "renegade-row"
           }
         ]
       }
@@ -1731,7 +1756,8 @@
     "gearWeightKg": 16,
     "gearCount": 2,
     "rounds": 19,
-    "restSeconds": 3,
+    "restSeconds": 0,
+    "noRest": true,
     "roundBonusDamage": 60,
     "targetTimeSeconds": 780,
     "stepLabel": "Rung",
@@ -2136,9 +2162,16 @@
     "gearWeightKg": 16,
     "gearCount": 2,
     "rounds": 5,
-    "restSeconds": 180,
+    "restSeconds": 0,
+    "emomSeconds": 180,
+    "emomMode": "fixed",
+    "encounterEmomSeconds": {
+      "leviathan-first-encounter": 180,
+      "leviathan-second-encounter": 150,
+      "leviathan-final-hunt": 120
+    },
     "roundBonusDamage": 55,
-    "targetTimeSeconds": 1500,
+    "targetTimeSeconds": 900,
     "focus": [
       "Full-Body Tension",
       "Shoulder Endurance",
@@ -2187,6 +2220,14 @@
         "targetSteps": 50
       }
     ],
+    "structureRevision": {
+      "version": 2,
+      "since": "2026-12-05T06:19:41.000Z",
+      "note": "Until `since` The Abyss Carry was a rest-between-rounds workout with a 1500 s target; since then it is a fixed EMOM (target = rounds × window). Results recorded before `since` keep the previous timing.",
+      "previousEmomSeconds": null,
+      "previousTargetTimeSeconds": 1500,
+      "previousStepKeys": {}
+    },
     "finisher": {
       "name": "The Deep",
       "scheme": "5 Rounds"
@@ -2203,7 +2244,7 @@
     ],
     "gearWeightKg": 20,
     "gearCount": 2,
-    "flexibleGearCount": true,
+    "flexibleGearCountBefore": "2026-12-05T06:19:41.000Z",
     "rounds": 3,
     "restSeconds": 120,
     "roundBonusDamage": 70,
@@ -2674,7 +2715,8 @@
             "damageCoefficient": 16,
             "damageType": "flat",
             "targetReps": 5,
-            "usesGearCount": 1
+            "usesGearCount": 1,
+            "libraryExerciseId": "thruster"
           },
           {
             "id": "weaver-levi-row",
@@ -2890,7 +2932,8 @@
     "id": "atlas-chain",
     "name": "The Sovereign's Chain",
     "sequenceType": "chain",
-    "description": "Six rounds repeat one five-movement Double Chain, three repetitions per movement.",
+    "phaseLayout": "inline",
+    "description": "One round: the five-movement Double Chain five times through, three repetitions per movement, then the same five movements as a Complex ×5 — no rest between the Chain and the Complex.",
     "difficulty": 4,
     "estimatedMinutesRange": [
       16,
@@ -2898,7 +2941,7 @@
     ],
     "gearWeightKg": 16,
     "gearCount": 2,
-    "rounds": 6,
+    "rounds": 1,
     "restSeconds": 150,
     "roundBonusDamage": 430,
     "targetTimeSeconds": 1125,
@@ -3204,6 +3247,13 @@
         }
       }
     ],
+    "structureRevision": {
+      "version": 2,
+      "since": "2026-12-05T06:19:41.000Z",
+      "note": "Until `since` each Chain pass and the Complex were separate rounds with rest between them (6 rounds); since then one round is the whole Chain + Complex. Results recorded before `since` keep the previous structure.",
+      "previousRounds": 6,
+      "previousStepKeys": {}
+    },
     "finisher": {
       "name": "The Foundation",
       "scheme": "Chain + Complex"
@@ -3311,7 +3361,7 @@
     ],
     "gearWeightKg": 20,
     "gearCount": 2,
-    "flexibleGearCount": true,
+    "flexibleGearCountBefore": "2026-12-05T06:19:41.000Z",
     "rounds": 5,
     "restSeconds": 105,
     "roundBonusDamage": 65,
@@ -3359,13 +3409,26 @@
         }
       },
       {
-        "id": "chimera-snatch-thruster",
+        "id": "chimera-snatch-thruster-left",
         "name": "Snatch / Thruster",
-        "damageCoefficient": 16,
+        "libraryExerciseId": "snatch-thruster",
+        "damageCoefficient": 8,
         "damageType": "flat",
         "targetReps": 5,
-        "displayName": "Single Snatch → Single Thruster ×5/hand",
-        "usesGearCount": 1
+        "displayName": "Single Snatch → Single Thruster — Left Hand",
+        "usesGearCount": 1,
+        "xpRepFactor": 0.5
+      },
+      {
+        "id": "chimera-snatch-thruster-right",
+        "name": "Snatch / Thruster",
+        "libraryExerciseId": "snatch-thruster",
+        "damageCoefficient": 8,
+        "damageType": "flat",
+        "targetReps": 5,
+        "displayName": "Single Snatch → Single Thruster — Right Hand",
+        "usesGearCount": 1,
+        "xpRepFactor": 0.5
       },
       {
         "id": "chimera-alt-swing",
@@ -3377,6 +3440,89 @@
         "usesGearCount": 1
       }
     ],
+    "structureRevision": {
+      "version": 2,
+      "since": "2026-12-05T05:10:49.000Z",
+      "note": "The single-side Snatch → Thruster was one step (×5/hand, recorded as 5 reps); since `since` it is two numbered steps, Left ×5 and Right ×5, splitting the step's damage 8 + 8. Results recorded before `since` keep the previous structure.",
+      "previousExercises": [
+        {
+          "id": "chimera-snatch",
+          "name": "Double Snatch",
+          "damageCoefficient": 16,
+          "damageType": "flat",
+          "targetReps": 5,
+          "singleBellVariant": {
+            "since": "2026-11-12T08:41:16.000Z",
+            "name": "Snatch",
+            "libraryExerciseId": "snatch"
+          }
+        },
+        {
+          "id": "chimera-thruster",
+          "name": "Double Thruster",
+          "damageCoefficient": 14,
+          "damageType": "flat",
+          "targetReps": 5,
+          "singleBellVariant": {
+            "since": "2026-11-12T08:41:16.000Z",
+            "name": "Single Thruster",
+            "libraryExerciseId": "thruster"
+          }
+        },
+        {
+          "id": "chimera-swing",
+          "name": "Double Swing",
+          "damageCoefficient": 10,
+          "damageType": "flat",
+          "targetReps": 5,
+          "singleBellVariant": {
+            "since": "2026-11-12T08:41:16.000Z",
+            "name": "Swing",
+            "libraryExerciseId": "swing"
+          }
+        },
+        {
+          "id": "chimera-snatch-thruster",
+          "name": "Snatch / Thruster",
+          "damageCoefficient": 16,
+          "damageType": "flat",
+          "targetReps": 5,
+          "displayName": "Single Snatch → Single Thruster ×5/hand",
+          "usesGearCount": 1
+        },
+        {
+          "id": "chimera-alt-swing",
+          "name": "Switching Swing",
+          "damageCoefficient": 10,
+          "damageType": "flat",
+          "targetReps": 10,
+          "displayName": "Switching Swing ×5/hand",
+          "usesGearCount": 1
+        }
+      ],
+      "previousStepKeys": {
+        "step.0": [
+          "step.0"
+        ],
+        "step.1": [
+          "step.1"
+        ],
+        "step.2": [
+          "step.2"
+        ],
+        "step.3": [
+          "step.3",
+          "step.4"
+        ],
+        "step.4": [
+          "step.5"
+        ],
+        "chimera-snatch-thruster": [
+          "chimera-snatch-thruster-left",
+          "chimera-snatch-thruster-right"
+        ]
+      }
+    },
     "finisher": {
       "name": "The Grind",
       "scheme": "5 Rounds"
@@ -4993,7 +5139,7 @@
   "iron-descent": {
     "id": "iron-descent",
     "name": "The Risen",
-    "description": "Two passes through a five-movement chain give way to the same movements performed as a complex, across three rounds.",
+    "description": "One round: two passes through a five-movement chain, then the same movements performed as a complex — no rest between the Chain and the Complex.",
     "difficulty": 4,
     "estimatedMinutesRange": [
       6,
@@ -5001,7 +5147,8 @@
     ],
     "gearWeightKg": 20,
     "gearCount": 1,
-    "rounds": 3,
+    "rounds": 1,
+    "phaseLayout": "inline",
     "restSeconds": 90,
     "roundBonusDamage": 170,
     "targetTimeSeconds": 450,
@@ -5055,164 +5202,308 @@
         "damageCoefficient": 16,
         "damageType": "per_rep",
         "targetReps": 1
+      },
+      {
+        "id": "moloch-chain2-deadlift",
+        "name": "Single Deadlift",
+        "libraryExerciseId": "floor-deadlift",
+        "displayName": "Single Deadlift (Chain 2/2)",
+        "damageCoefficient": 10,
+        "damageType": "per_rep",
+        "targetReps": 1
+      },
+      {
+        "id": "moloch-chain2-pull",
+        "name": "Single Dead Pull",
+        "libraryExerciseId": "floor-pull",
+        "displayName": "Single Dead Pull (Chain 2/2)",
+        "damageCoefficient": 12,
+        "damageType": "per_rep",
+        "targetReps": 1
+      },
+      {
+        "id": "moloch-chain2-clean-push",
+        "name": "Single Dead Clean / Push",
+        "libraryExerciseId": "floor-clean-push",
+        "displayName": "Single Dead Clean / Push (Chain 2/2)",
+        "damageCoefficient": 14,
+        "damageType": "per_rep",
+        "targetReps": 1
+      },
+      {
+        "id": "moloch-chain2-thruster",
+        "name": "Single Dead Thruster",
+        "libraryExerciseId": "floor-thruster",
+        "displayName": "Single Dead Thruster (Chain 2/2)",
+        "damageCoefficient": 14,
+        "damageType": "per_rep",
+        "targetReps": 1
+      },
+      {
+        "id": "moloch-chain2-snatch",
+        "name": "Single Dead Snatch",
+        "libraryExerciseId": "snatch-floor",
+        "displayName": "Single Dead Snatch (Chain 2/2)",
+        "damageCoefficient": 16,
+        "damageType": "per_rep",
+        "targetReps": 1
+      },
+      {
+        "id": "moloch-complex-deadlift",
+        "name": "Single Deadlift",
+        "libraryExerciseId": "floor-deadlift",
+        "displayName": "Single Deadlift (Complex ×2)",
+        "damageCoefficient": 10,
+        "damageType": "per_rep",
+        "targetReps": 2
+      },
+      {
+        "id": "moloch-complex-pull",
+        "name": "Single Dead Pull",
+        "libraryExerciseId": "floor-pull",
+        "displayName": "Single Dead Pull (Complex ×2)",
+        "damageCoefficient": 12,
+        "damageType": "per_rep",
+        "targetReps": 2
+      },
+      {
+        "id": "moloch-complex-clean-push",
+        "name": "Single Dead Clean / Push",
+        "libraryExerciseId": "floor-clean-push",
+        "displayName": "Single Dead Clean / Push (Complex ×2)",
+        "damageCoefficient": 14,
+        "damageType": "per_rep",
+        "targetReps": 2
+      },
+      {
+        "id": "moloch-complex-thruster",
+        "name": "Single Dead Thruster",
+        "libraryExerciseId": "floor-thruster",
+        "displayName": "Single Dead Thruster (Complex ×2)",
+        "damageCoefficient": 14,
+        "damageType": "per_rep",
+        "targetReps": 2
+      },
+      {
+        "id": "moloch-complex-snatch",
+        "name": "Single Dead Snatch",
+        "libraryExerciseId": "snatch-floor",
+        "displayName": "Single Dead Snatch (Complex ×2)",
+        "damageCoefficient": 16,
+        "damageType": "per_rep",
+        "targetReps": 2
       }
     ],
+    "structureRevision": {
+      "version": 2,
+      "since": "2026-12-05T06:19:41.000Z",
+      "note": "Until `since` Chain 1, Chain 2 and the Complex were separate rounds with rest between them (3 rounds); since then one round is the whole Chain + Complex. Results recorded before `since` keep the previous structure.",
+      "previousExercises": [
+        {
+          "id": "moloch-chain1-deadlift",
+          "name": "Single Deadlift",
+          "libraryExerciseId": "floor-deadlift",
+          "displayName": "Single Deadlift (Chain 1/2)",
+          "damageCoefficient": 10,
+          "damageType": "per_rep",
+          "targetReps": 1
+        },
+        {
+          "id": "moloch-chain1-pull",
+          "name": "Single Dead Pull",
+          "libraryExerciseId": "floor-pull",
+          "displayName": "Single Dead Pull (Chain 1/2)",
+          "damageCoefficient": 12,
+          "damageType": "per_rep",
+          "targetReps": 1
+        },
+        {
+          "id": "moloch-chain1-clean-push",
+          "name": "Single Dead Clean / Push",
+          "libraryExerciseId": "floor-clean-push",
+          "displayName": "Single Dead Clean / Push (Chain 1/2)",
+          "damageCoefficient": 14,
+          "damageType": "per_rep",
+          "targetReps": 1
+        },
+        {
+          "id": "moloch-chain1-thruster",
+          "name": "Single Dead Thruster",
+          "libraryExerciseId": "floor-thruster",
+          "displayName": "Single Dead Thruster (Chain 1/2)",
+          "damageCoefficient": 14,
+          "damageType": "per_rep",
+          "targetReps": 1
+        },
+        {
+          "id": "moloch-chain1-snatch",
+          "name": "Single Dead Snatch",
+          "libraryExerciseId": "snatch-floor",
+          "displayName": "Single Dead Snatch (Chain 1/2)",
+          "damageCoefficient": 16,
+          "damageType": "per_rep",
+          "targetReps": 1
+        }
+      ],
+      "previousSections": [
+        {
+          "label": "Chain 1",
+          "exercises": [
+            {
+              "id": "moloch-chain1-deadlift",
+              "name": "Single Deadlift",
+              "libraryExerciseId": "floor-deadlift",
+              "displayName": "Single Deadlift (Chain 1/2)",
+              "damageCoefficient": 10,
+              "damageType": "per_rep",
+              "targetReps": 1
+            },
+            {
+              "id": "moloch-chain1-pull",
+              "name": "Single Dead Pull",
+              "libraryExerciseId": "floor-pull",
+              "displayName": "Single Dead Pull (Chain 1/2)",
+              "damageCoefficient": 12,
+              "damageType": "per_rep",
+              "targetReps": 1
+            },
+            {
+              "id": "moloch-chain1-clean-push",
+              "name": "Single Dead Clean / Push",
+              "libraryExerciseId": "floor-clean-push",
+              "displayName": "Single Dead Clean / Push (Chain 1/2)",
+              "damageCoefficient": 14,
+              "damageType": "per_rep",
+              "targetReps": 1
+            },
+            {
+              "id": "moloch-chain1-thruster",
+              "name": "Single Dead Thruster",
+              "libraryExerciseId": "floor-thruster",
+              "displayName": "Single Dead Thruster (Chain 1/2)",
+              "damageCoefficient": 14,
+              "damageType": "per_rep",
+              "targetReps": 1
+            },
+            {
+              "id": "moloch-chain1-snatch",
+              "name": "Single Dead Snatch",
+              "libraryExerciseId": "snatch-floor",
+              "displayName": "Single Dead Snatch (Chain 1/2)",
+              "damageCoefficient": 16,
+              "damageType": "per_rep",
+              "targetReps": 1
+            }
+          ]
+        },
+        {
+          "label": "Chain 2",
+          "exercises": [
+            {
+              "id": "moloch-chain2-deadlift",
+              "name": "Single Deadlift",
+              "libraryExerciseId": "floor-deadlift",
+              "displayName": "Single Deadlift (Chain 2/2)",
+              "damageCoefficient": 10,
+              "damageType": "per_rep",
+              "targetReps": 1
+            },
+            {
+              "id": "moloch-chain2-pull",
+              "name": "Single Dead Pull",
+              "libraryExerciseId": "floor-pull",
+              "displayName": "Single Dead Pull (Chain 2/2)",
+              "damageCoefficient": 12,
+              "damageType": "per_rep",
+              "targetReps": 1
+            },
+            {
+              "id": "moloch-chain2-clean-push",
+              "name": "Single Dead Clean / Push",
+              "libraryExerciseId": "floor-clean-push",
+              "displayName": "Single Dead Clean / Push (Chain 2/2)",
+              "damageCoefficient": 14,
+              "damageType": "per_rep",
+              "targetReps": 1
+            },
+            {
+              "id": "moloch-chain2-thruster",
+              "name": "Single Dead Thruster",
+              "libraryExerciseId": "floor-thruster",
+              "displayName": "Single Dead Thruster (Chain 2/2)",
+              "damageCoefficient": 14,
+              "damageType": "per_rep",
+              "targetReps": 1
+            },
+            {
+              "id": "moloch-chain2-snatch",
+              "name": "Single Dead Snatch",
+              "libraryExerciseId": "snatch-floor",
+              "displayName": "Single Dead Snatch (Chain 2/2)",
+              "damageCoefficient": 16,
+              "damageType": "per_rep",
+              "targetReps": 1
+            }
+          ]
+        },
+        {
+          "label": "Complex",
+          "exercises": [
+            {
+              "id": "moloch-complex-deadlift",
+              "name": "Single Deadlift",
+              "libraryExerciseId": "floor-deadlift",
+              "displayName": "Single Deadlift (Complex ×2)",
+              "damageCoefficient": 10,
+              "damageType": "per_rep",
+              "targetReps": 2
+            },
+            {
+              "id": "moloch-complex-pull",
+              "name": "Single Dead Pull",
+              "libraryExerciseId": "floor-pull",
+              "displayName": "Single Dead Pull (Complex ×2)",
+              "damageCoefficient": 12,
+              "damageType": "per_rep",
+              "targetReps": 2
+            },
+            {
+              "id": "moloch-complex-clean-push",
+              "name": "Single Dead Clean / Push",
+              "libraryExerciseId": "floor-clean-push",
+              "displayName": "Single Dead Clean / Push (Complex ×2)",
+              "damageCoefficient": 14,
+              "damageType": "per_rep",
+              "targetReps": 2
+            },
+            {
+              "id": "moloch-complex-thruster",
+              "name": "Single Dead Thruster",
+              "libraryExerciseId": "floor-thruster",
+              "displayName": "Single Dead Thruster (Complex ×2)",
+              "damageCoefficient": 14,
+              "damageType": "per_rep",
+              "targetReps": 2
+            },
+            {
+              "id": "moloch-complex-snatch",
+              "name": "Single Dead Snatch",
+              "libraryExerciseId": "snatch-floor",
+              "displayName": "Single Dead Snatch (Complex ×2)",
+              "damageCoefficient": 16,
+              "damageType": "per_rep",
+              "targetReps": 2
+            }
+          ]
+        }
+      ],
+      "previousRounds": 3,
+      "previousStepKeys": {}
+    },
     "finisher": {
       "name": "The Ancient Machine",
       "scheme": "2 Chains"
-    },
-    "sections": [
-      {
-        "label": "Chain 1",
-        "exercises": [
-          {
-            "id": "moloch-chain1-deadlift",
-            "name": "Single Deadlift",
-            "libraryExerciseId": "floor-deadlift",
-            "displayName": "Single Deadlift (Chain 1/2)",
-            "damageCoefficient": 10,
-            "damageType": "per_rep",
-            "targetReps": 1
-          },
-          {
-            "id": "moloch-chain1-pull",
-            "name": "Single Dead Pull",
-            "libraryExerciseId": "floor-pull",
-            "displayName": "Single Dead Pull (Chain 1/2)",
-            "damageCoefficient": 12,
-            "damageType": "per_rep",
-            "targetReps": 1
-          },
-          {
-            "id": "moloch-chain1-clean-push",
-            "name": "Single Dead Clean / Push",
-            "libraryExerciseId": "floor-clean-push",
-            "displayName": "Single Dead Clean / Push (Chain 1/2)",
-            "damageCoefficient": 14,
-            "damageType": "per_rep",
-            "targetReps": 1
-          },
-          {
-            "id": "moloch-chain1-thruster",
-            "name": "Single Dead Thruster",
-            "libraryExerciseId": "floor-thruster",
-            "displayName": "Single Dead Thruster (Chain 1/2)",
-            "damageCoefficient": 14,
-            "damageType": "per_rep",
-            "targetReps": 1
-          },
-          {
-            "id": "moloch-chain1-snatch",
-            "name": "Single Dead Snatch",
-            "libraryExerciseId": "snatch-floor",
-            "displayName": "Single Dead Snatch (Chain 1/2)",
-            "damageCoefficient": 16,
-            "damageType": "per_rep",
-            "targetReps": 1
-          }
-        ]
-      },
-      {
-        "label": "Chain 2",
-        "exercises": [
-          {
-            "id": "moloch-chain2-deadlift",
-            "name": "Single Deadlift",
-            "libraryExerciseId": "floor-deadlift",
-            "displayName": "Single Deadlift (Chain 2/2)",
-            "damageCoefficient": 10,
-            "damageType": "per_rep",
-            "targetReps": 1
-          },
-          {
-            "id": "moloch-chain2-pull",
-            "name": "Single Dead Pull",
-            "libraryExerciseId": "floor-pull",
-            "displayName": "Single Dead Pull (Chain 2/2)",
-            "damageCoefficient": 12,
-            "damageType": "per_rep",
-            "targetReps": 1
-          },
-          {
-            "id": "moloch-chain2-clean-push",
-            "name": "Single Dead Clean / Push",
-            "libraryExerciseId": "floor-clean-push",
-            "displayName": "Single Dead Clean / Push (Chain 2/2)",
-            "damageCoefficient": 14,
-            "damageType": "per_rep",
-            "targetReps": 1
-          },
-          {
-            "id": "moloch-chain2-thruster",
-            "name": "Single Dead Thruster",
-            "libraryExerciseId": "floor-thruster",
-            "displayName": "Single Dead Thruster (Chain 2/2)",
-            "damageCoefficient": 14,
-            "damageType": "per_rep",
-            "targetReps": 1
-          },
-          {
-            "id": "moloch-chain2-snatch",
-            "name": "Single Dead Snatch",
-            "libraryExerciseId": "snatch-floor",
-            "displayName": "Single Dead Snatch (Chain 2/2)",
-            "damageCoefficient": 16,
-            "damageType": "per_rep",
-            "targetReps": 1
-          }
-        ]
-      },
-      {
-        "label": "Complex",
-        "exercises": [
-          {
-            "id": "moloch-complex-deadlift",
-            "name": "Single Deadlift",
-            "libraryExerciseId": "floor-deadlift",
-            "displayName": "Single Deadlift (Complex ×2)",
-            "damageCoefficient": 10,
-            "damageType": "per_rep",
-            "targetReps": 2
-          },
-          {
-            "id": "moloch-complex-pull",
-            "name": "Single Dead Pull",
-            "libraryExerciseId": "floor-pull",
-            "displayName": "Single Dead Pull (Complex ×2)",
-            "damageCoefficient": 12,
-            "damageType": "per_rep",
-            "targetReps": 2
-          },
-          {
-            "id": "moloch-complex-clean-push",
-            "name": "Single Dead Clean / Push",
-            "libraryExerciseId": "floor-clean-push",
-            "displayName": "Single Dead Clean / Push (Complex ×2)",
-            "damageCoefficient": 14,
-            "damageType": "per_rep",
-            "targetReps": 2
-          },
-          {
-            "id": "moloch-complex-thruster",
-            "name": "Single Dead Thruster",
-            "libraryExerciseId": "floor-thruster",
-            "displayName": "Single Dead Thruster (Complex ×2)",
-            "damageCoefficient": 14,
-            "damageType": "per_rep",
-            "targetReps": 2
-          },
-          {
-            "id": "moloch-complex-snatch",
-            "name": "Single Dead Snatch",
-            "libraryExerciseId": "snatch-floor",
-            "displayName": "Single Dead Snatch (Complex ×2)",
-            "damageCoefficient": 16,
-            "damageType": "per_rep",
-            "targetReps": 2
-          }
-        ]
-      }
-    ]
+    }
   },
   "war-engine": {
     "id": "war-engine",
@@ -5252,10 +5543,16 @@
       },
       {
         "id": "ares-pull",
-        "name": "Double High Pull",
+        "name": "Double Pull",
         "damageCoefficient": 12,
         "damageType": "flat",
-        "targetReps": 5
+        "targetReps": 5,
+        "libraryExerciseId": "double-pull",
+        "previousVersion": {
+          "before": "2026-12-05T06:19:41.000Z",
+          "name": "Double High Pull",
+          "libraryExerciseId": "double-high-pull"
+        }
       }
     ],
     "finisher": {
@@ -5513,7 +5810,8 @@
         ],
         "damageCoefficient": 16,
         "damageType": "flat",
-        "targetReps": 2
+        "targetReps": 2,
+        "libraryExerciseId": "long-cycle"
       },
       {
         "id": "basilisk-deadlift",
@@ -5538,7 +5836,8 @@
         ],
         "damageCoefficient": 16,
         "damageType": "flat",
-        "targetReps": 2
+        "targetReps": 2,
+        "libraryExerciseId": "long-cycle"
       },
       {
         "id": "basilisk-deep-snatch",
@@ -5562,7 +5861,8 @@
         ],
         "damageCoefficient": 16,
         "damageType": "flat",
-        "targetReps": 2
+        "targetReps": 2,
+        "libraryExerciseId": "long-cycle"
       }
     ],
     "finisher": {
@@ -5604,7 +5904,7 @@
         "id": "judge-handover-lunge",
         "name": "Double Handover Lunge",
         "libraryExerciseId": "double-handover-lunge",
-        "displayName": "Double Handover Lunge (5 Each Leg)",
+        "displayName": "Double Handover Lunge",
         "targetReps": 10,
         "usesGearCount": 2,
         "damageCoefficient": 10,

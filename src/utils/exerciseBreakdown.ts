@@ -46,7 +46,13 @@ export function getExerciseMovements(
   exercise: Exercise,
   getLibraryEntryById?: (id: string) => ExerciseLibraryEntry | undefined
 ): ExerciseMovement[] {
-  if (exercise.components?.length) {
+  // Exercise identity (Complex Corrections milestone): a step that names
+  // its own Exercise Library entry IS that exercise — Basilisk's
+  // "Double Clean → Double Jerk (Long Cycle)" records Long Cycle reps, not
+  // separate Clean and Jerk reps. `components` then only describe the
+  // mechanics (and the links on the step's name). A step without its own
+  // entry is still recorded as its component movements.
+  if (exercise.components?.length && !exercise.libraryExerciseId) {
     return exercise.components.map((component) => {
       const libraryEntry = getLibraryEntryById?.(component.libraryExerciseId);
       return {
@@ -163,8 +169,10 @@ export function getExerciseBreakdown(
       weightAByName.set(key, effectiveGearCount === 0 ? 0 : weightAKg);
       weightBByName.set(key, effectiveGearCount === 2 ? weightBKg ?? weightAKg : null);
     }
-    // A Complex step repeated as a block (Exercise.cycles) counts every cycle.
-    const multiplier = repsMultiplier * (exercise.cycles ?? 1);
+    // A Complex step repeated as a block (Exercise.cycles) counts every cycle;
+    // a sequence performed on one arm and then the other (The Crooked's
+    // "Another arm") counts once per arm.
+    const multiplier = repsMultiplier * (exercise.cycles ?? 1) * (workout.repeatOnOtherArm ? 2 : 1);
     const reps = (exercise.targetReps ?? 0) * multiplier;
     const distanceFt = (exercise.targetDistanceFt ?? 0) * multiplier;
     const steps = (exercise.targetSteps ?? 0) * multiplier;

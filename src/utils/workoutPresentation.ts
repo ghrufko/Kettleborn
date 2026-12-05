@@ -38,6 +38,16 @@ function movementName(exercise: Exercise): string {
     : name;
 }
 
+/**
+ * The instruction shown after a workout's whole sequence, or null — The
+ * Crooked's "Another arm" (Workout.repeatOnOtherArm): the sequence is
+ * performed on one arm, then on the other. Display only; it adds no step,
+ * rep or record (statistics read repeatOnOtherArm itself).
+ */
+export function sequenceEndNote(workout: Pick<Workout, 'repeatOnOtherArm'>): string | null {
+  return workout.repeatOnOtherArm ? 'Another arm' : null;
+}
+
 /** Find the continuous chain that contains the given authored exercise step. */
 export function getContinuousChainRange(
   exercises: Exercise[],

@@ -1,5 +1,6 @@
 import type { CustomWorkoutResult, ExerciseLibraryEntry, TimerResult } from '../models';
 import type { ExerciseStats } from './exerciseStats';
+import { formatExerciseName } from './exerciseNameFormat';
 
 /**
  * Custom Workouts in statistics (Correction Sprint 3).
@@ -49,7 +50,8 @@ export function getCustomResultMovements(
     const library = entry.exerciseId ? getById(entry.exerciseId) ?? getByName(entry.name) : getByName(entry.name);
     return {
       exerciseId: library?.id ?? entry.exerciseId ?? null,
-      name: library?.name ?? entry.name,
+      // A snapshotted name with no library match still reads like every other (Correction Sprint 4).
+      name: library?.name ?? formatExerciseName(entry.name),
       totalReps: entry.totalReps,
       volumeKg: typeof entry.volumeKg === 'number' ? entry.volumeKg : entry.totalReps * loadPerRep,
     };

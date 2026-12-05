@@ -14,9 +14,14 @@ import {
   advanceClock,
   cancelCountdown,
   countdownRemainingSeconds,
+  currentLapDisplaySeconds,
+  elapsedMs as clockElapsedMs,
   elapsedSeconds as clockElapsedSeconds,
   finishClock,
+  lapMarksToSavedSeconds,
+  lapRecords,
   pauseClock,
+  recordLap,
   resumeClock,
   skipCountdown,
   startCountdown,
@@ -55,7 +60,10 @@ export function StopwatchScreen({ navigation }: Props) {
   const [clock, setClock] = useState<StopwatchClock>(IDLE_CLOCK);
   const clockRef = useRef(clock);
   const [now, setNow] = useState(() => Date.now());
-  const [laps, setLaps] = useState<number[]>([]);
+  // Total elapsed ms at each LAP press (see recordLap). The ref mirrors it
+  // so two presses inside one render can never both record.
+  const [lapMarks, setLapMarks] = useState<number[]>([]);
+  const lapMarksRef = useRef<number[]>([]);
   const [note, setNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -97,10 +105,29 @@ export function StopwatchScreen({ navigation }: Props) {
   }, [clock.phase, remaining]);
 
   const elapsed = clockElapsedSeconds(clock, now);
+  const hasLaps = lapMarks.length > 0;
+  // Correction Sprint 4: once a lap exists, the large display times the
+  // current lap and the total moves to the line beneath it.
+  const currentLap = currentLapDisplaySeconds(lapMarks, clock, now);
+  const records = lapRecords(lapMarks);
+  const lastLap = records.length > 0 ? records[records.length - 1] : null;
+
+  const setMarks = (marks: number[]) => {
+    lapMarksRef.current = marks;
+    setLapMarks(marks);
+  };
+
+  const lap = () => {
+    const at = Date.now();
+    const next = recordLap(lapMarksRef.current, clockRef.current, at);
+    if (next === lapMarksRef.current) return;
+    setMarks(next);
+    setNow(at);
+  };
 
   const resetToIdle = () => {
     update(() => IDLE_CLOCK);
-    setLaps([]);
+    setMarks([]);
     setNote('');
     setSaved(false);
     setDialog(null);
@@ -110,7 +137,7 @@ export function StopwatchScreen({ navigation }: Props) {
     if (isSaving) return;
     setIsSaving(true);
     try {
-      await saveStopwatchResult({ elapsedSeconds: elapsed, laps, note });
+      await saveStopwatchResult({ elapsedSeconds: elapsed, laps: lapMarksToSavedSeconds(lapMarks), note });
       setSaved(true);
     } finally {
       setIsSaving(false);
@@ -170,9 +197,33 @@ export function StopwatchScreen({ navigation }: Props) {
                     ? 'Paused'
                     : 'Final Time'}
             </Text>
-            <Text style={[styles.clockText, clock.phase === 'paused' && styles.clockTextPaused]}>
-              {formatElapsed(elapsed)}
-            </Text>
+            {hasLaps && clock.phase !== 'reviewing' ? (
+              <>
+                <Text
+                  style={[styles.clockText, clock.phase === 'paused' && styles.clockTextPaused]}
+                  accessibilityLabel={`Current lap ${formatElapsed(currentLap)}`}
+                >
+                  {formatElapsed(currentLap)}
+                </Text>
+                <Text style={styles.lapCaption}>Lap {lapMarks.length + 1}</Text>
+                <View style={styles.subClockRow}>
+                  <View style={styles.subClockCell}>
+                    <Text style={styles.subClockLabel}>Total</Text>
+                    <Text style={styles.subClockValue}>{formatElapsed(elapsed)}</Text>
+                  </View>
+                  {lastLap ? (
+                    <View style={styles.subClockCell}>
+                      <Text style={styles.subClockLabel}>Last Lap</Text>
+                      <Text style={styles.subClockValue}>{formatElapsed(lastLap.durationSeconds)}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              </>
+            ) : (
+              <Text style={[styles.clockText, clock.phase === 'paused' && styles.clockTextPaused]}>
+                {formatElapsed(elapsed)}
+              </Text>
+            )}
           </View>
         )}
 
@@ -193,7 +244,7 @@ export function StopwatchScreen({ navigation }: Props) {
                 maxLength={500}
               />
             </GlassCard>
-            {laps.length > 0 ? <LapList laps={laps} /> : null}
+            {hasLaps ? <LapList marks={lapMarks} /> : null}
             <Button label={isSaving ? 'Saving…' : 'Save Session'} onPress={save} disabled={isSaving} />
             <Button label="Discard" variant="destructive" onPress={() => setDialog('discard')} disabled={isSaving} />
           </>
@@ -209,7 +260,7 @@ export function StopwatchScreen({ navigation }: Props) {
 
             {clock.phase !== 'idle' ? (
               <Pressable
-                onPress={() => setLaps((current) => [...current, clockElapsedSeconds(clockRef.current, Date.now())])}
+                onPress={lap}
                 disabled={clock.phase !== 'running'}
                 accessibilityRole="button"
                 accessibilityLabel="Lap"
@@ -229,7 +280,7 @@ export function StopwatchScreen({ navigation }: Props) {
                   <Button
                     label="Reset"
                     variant="secondary"
-                    onPress={() => (elapsed === 0 && laps.length === 0 ? resetToIdle() : setDialog('reset'))}
+                    onPress={() => (clockElapsedMs(clock, now) === 0 && !hasLaps ? resetToIdle() : setDialog('reset'))}
                   />
                 </View>
                 <View style={styles.flexCell}>
@@ -238,7 +289,7 @@ export function StopwatchScreen({ navigation }: Props) {
               </View>
             ) : null}
 
-            {laps.length > 0 ? <LapList laps={laps} /> : null}
+            {hasLaps ? <LapList marks={lapMarks} /> : null}
           </>
         )}
       </ScrollView>
@@ -256,25 +307,24 @@ export function StopwatchScreen({ navigation }: Props) {
   );
 }
 
-function LapList({ laps }: { laps: number[] }) {
+function LapList({ marks }: { marks: number[] }) {
+  const records = lapRecords(marks);
   return (
     <GlassCard style={styles.card}>
-      <Text style={styles.sectionLabel}>Laps</Text>
-      {/* Each LAP shows its own lap time (delta from the previous lap) and
-          the total elapsed time at that point — most-recent lap first so
-          the number the athlete cares about mid-set is always on top. */}
-      {[...laps].reverse().map((totalAtLap, reversedIndex) => {
-        const index = laps.length - 1 - reversedIndex;
-        const previousTotal = index > 0 ? laps[index - 1] : 0;
-        const lapDuration = totalAtLap - previousTotal;
-        return (
-          <View key={index} style={styles.lapRow}>
-            <Text style={styles.lapIndex}>Lap {index + 1}</Text>
-            <Text style={styles.lapTime}>{formatElapsed(lapDuration)}</Text>
-            <Text style={styles.lapTotal}>{formatElapsed(totalAtLap)} total</Text>
-          </View>
-        );
-      })}
+      <View style={styles.lapHeaderRow}>
+        <Text style={[styles.sectionLabel, styles.lapHeaderLabel]}>Laps</Text>
+        <Text style={[styles.lapHeaderColumn, styles.lapHeaderTime]}>Lap Time</Text>
+        <Text style={[styles.lapHeaderColumn, styles.lapHeaderTotal]}>Total</Text>
+      </View>
+      {/* Each completed lap's own duration, with the total at its end —
+          most recent first, so the lap just finished is always on top. */}
+      {[...records].reverse().map((record) => (
+        <View key={record.number} style={styles.lapRow}>
+          <Text style={styles.lapIndex}>Lap {record.number}</Text>
+          <Text style={styles.lapTime}>{formatElapsed(record.durationSeconds)}</Text>
+          <Text style={styles.lapTotal}>{formatElapsed(record.totalSeconds)}</Text>
+        </View>
+      ))}
     </GlassCard>
   );
 }
@@ -313,6 +363,58 @@ const styles = StyleSheet.create({
   },
   clockTextPaused: {
     color: colors.text.secondary,
+  },
+  lapCaption: {
+    fontFamily: fontFamily.displayRegular,
+    fontSize: fontSize.xs,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: colors.ember.base,
+    marginTop: spacing.xxs,
+  },
+  subClockRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing.lg,
+    marginTop: spacing.md,
+  },
+  subClockCell: {
+    alignItems: 'center',
+  },
+  subClockLabel: {
+    fontFamily: fontFamily.displayRegular,
+    fontSize: fontSize.xs,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+    color: colors.text.muted,
+  },
+  subClockValue: {
+    fontFamily: fontFamily.monoBold,
+    fontSize: fontSize.lg,
+    color: colors.text.secondary,
+    marginTop: 2,
+  },
+  lapHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginBottom: spacing.xxs,
+  },
+  lapHeaderLabel: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  lapHeaderColumn: {
+    flex: 1,
+    fontFamily: fontFamily.monoRegular,
+    fontSize: fontSize.xs,
+    color: colors.text.muted,
+    textTransform: 'uppercase',
+  },
+  lapHeaderTime: {
+    textAlign: 'center',
+  },
+  lapHeaderTotal: {
+    textAlign: 'right',
   },
   countdownCard: {
     width: '100%',

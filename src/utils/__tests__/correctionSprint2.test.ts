@@ -79,11 +79,15 @@ test('The Sovereign: Chain 5 cycles, then Complex 5 cycles — in that order, in
   assert.equal(model.kind, 'phased');
   assert.deepEqual(model.phases.map((p: any) => [p.kind, p.canonicalCycles]), [['chain', 5], ['complex', 5]]);
   assert.deepEqual(model.phases[0].movements.map((m: any) => m.name), ['Double Front Squat', 'Double Jerk', 'Double Clean', 'Double Push Press', 'Double Row']);
-  // Session: 5 Chain passes, then the Complex round (5 cycles of each movement ×3).
-  const rounds = Array.from({ length: atlas.rounds }, (_, i) => getWorkoutRoundExercises(atlas, i + 1));
-  assert.equal(rounds.length, 6);
-  rounds.slice(0, 5).forEach((r: any[], i: number) => assert.ok(r.every((e) => e.displayName.endsWith(`(Chain ${i + 1}/5)`))));
-  assert.ok(rounds[5].every((e: any) => e.cycles === 5));
+  // Session (Complex Corrections milestone): ONE round — the 5 Chain passes,
+  // then straight into the Complex (5 cycles of each movement ×3), no rest between.
+  assert.equal(atlas.rounds, 1);
+  const round = getWorkoutRoundExercises(atlas, 1);
+  assert.equal(round.length, 30);
+  for (let pass = 1; pass <= 5; pass += 1) {
+    assert.ok(round.slice((pass - 1) * 5, pass * 5).every((e: any) => e.displayName.endsWith(`(Chain ${pass}/5)`)));
+  }
+  assert.ok(round.slice(25).every((e: any) => e.cycles === 5));
   // Statistics: 5 × 3 (chain) + 5 × 3 (complex) = 30 per movement.
   assert.equal(totalOf(R.getResultExerciseBreakdown(result({}), getWorkout, byId), 'Double Jerk'), 30);
 });
@@ -129,12 +133,14 @@ test('Chain → Complex (The Sovereign): independent Chain and Complex cycles, i
   const atlas = workout('atlas-chain');
   const config = { ...V, 'phase.0.cycles': 3, 'phase.0.reps.1': 2, 'phase.1.cycles': 2, 'phase.1.reps.1': 4 };
   const built = C.buildCustomWorkout(atlas, 0, config);
-  assert.equal(built.rounds, 4, '3 Chain passes + the Complex round');
-  const rounds = Array.from({ length: built.rounds }, (_, i) => getWorkoutRoundExercises(built, i + 1));
-  assert.ok(rounds.slice(0, 3).every((r: any[]) => r.length === 5 && r[1].name === 'Double Jerk' && r[1].targetReps === 2 && r[0].targetReps === 3));
-  assert.ok(rounds[3].every((e: any) => e.cycles === 2));
-  assert.equal(rounds[3][1].targetReps, 4);
-  assert.equal(rounds[3][0].targetReps, 3, 'only the configured movement changed');
+  assert.equal(built.rounds, 1, 'one complete round: 3 Chain passes, then the Complex');
+  const round = getWorkoutRoundExercises(built, 1);
+  const passes = [round.slice(0, 5), round.slice(5, 10), round.slice(10, 15)];
+  assert.ok(passes.every((r: any[]) => r[1].name === 'Double Jerk' && r[1].targetReps === 2 && r[0].targetReps === 3));
+  const complex = round.slice(15);
+  assert.ok(complex.length === 5 && complex.every((e: any) => e.cycles === 2));
+  assert.equal(complex[1].targetReps, 4);
+  assert.equal(complex[0].targetReps, 3, 'only the configured movement changed');
   // Chain: 3 × 2 = 6 jerks; Complex: 2 cycles × 4 = 8.
   const breakdown = R.getResultExerciseBreakdown(
     result({ isCustomHunt: true, restSecondsUsed: 150, repsOverridesUsed: config }),
@@ -270,26 +276,30 @@ test('Custom Hunt configs saved before the model (no marker) still build exactly
 test('equipment: fixed one-bell, fixed two-bell and flexible monsters match the central rule', () => {
   const rule = (monsterId: string) => E.getMonsterEquipmentRule(contentEngine.getMonster(monsterId)!, getWorkout);
   for (const id of ['agony', 'fluid', 'moloch', 'crooked', 'aether']) assert.deepEqual(rule(id), { kind: 'fixed', gearCount: 1 }, id);
-  for (const id of ['minotaur', 'leviathan', 'hydra', 'mammoth', 'arachne', 'basilisk', 'atlas', 'judge', 'ifrit', 'ambidexter', 'rite', 'ares', 'descent', 'ravager']) {
+  // Complex Corrections milestone: Behemoth and The Duelist are two-bell only now.
+  for (const id of ['minotaur', 'leviathan', 'hydra', 'mammoth', 'arachne', 'basilisk', 'atlas', 'judge', 'ifrit', 'ambidexter', 'rite', 'ares', 'descent', 'ravager', 'behemoth', 'chimera']) {
     assert.deepEqual(rule(id), { kind: 'fixed', gearCount: 2 }, id);
   }
-  for (const id of ['behemoth', 'chimera']) assert.equal(rule(id)!.kind, 'flexible', id);
-  // A fixed workout ignores any requested count; a flexible one honours it.
+  // A fixed workout ignores any requested count.
   assert.equal(E.resolveGearCount(workout('everlasting-cycle'), 1), 2);
   assert.equal(E.resolveGearCount(workout('living-current'), 2), 1);
-  assert.equal(E.resolveGearCount(workout('iron-ascent'), 1), 1);
-  assert.equal(E.resolveGearCount(workout('endless-grind'), undefined), 2);
+  assert.equal(E.resolveGearCount(workout('iron-ascent'), 1), 2);
+  assert.equal(E.resolveGearCount(workout('endless-grind'), 1), 2);
 });
 
-test('flexible equipment: one bell swaps the double-bell steps to their one-bell movements (Behemoth, The Duelist)', () => {
-  const iron = E.applyGearVariants(workout('iron-ascent'), 1);
+test('flexible equipment history: a one-bell hunt from when Behemoth / The Duelist were flexible still reads with its one-bell movements', () => {
+  // Two-bell only now: a new hunt never swaps…
+  assert.equal(E.applyGearVariants(workout('iron-ascent'), 1), workout('iron-ascent'));
+  assert.equal(E.applyGearVariants(workout('endless-grind'), 1), workout('endless-grind'));
+  // …but a one-bell hunt recorded while they were flexible was a one-bell hunt.
+  const iron = E.applyGearVariants(workout('iron-ascent'), 1, AFTER);
   const phase3 = iron.sections[2].exercises;
   assert.deepEqual(phase3.map((e: any) => e.libraryExerciseId), ['snatch', 'front-squat', 'press', 'clean', 'swing']);
   assert.ok(phase3.every((e: any) => e.usesGearCount === 1));
   assert.equal(iron.sections[2].label, 'Phase III — One Kettlebell', 'the phase label follows the equipment');
   assert.equal(E.applyGearVariants(workout('iron-ascent'), 2).sections[2].label, 'Phase III — Two Kettlebells · 2 × 20 kg');
   assert.deepEqual(iron.sections[0].exercises, workout('iron-ascent').sections[0].exercises, 'single-bell phases untouched');
-  const grind = E.applyGearVariants(workout('endless-grind'), 1);
+  const grind = E.applyGearVariants(workout('endless-grind'), 1, AFTER);
   assert.deepEqual(grind.exercises.slice(0, 3).map((e: any) => e.libraryExerciseId), ['snatch', 'thruster', 'swing']);
   assert.equal(E.applyGearVariants(workout('endless-grind'), 2), workout('endless-grind'), 'two bells: as authored');
   assert.equal(E.applyGearVariants(workout('everlasting-cycle'), 1), workout('everlasting-cycle'), 'fixed workouts never swap');

@@ -89,6 +89,14 @@ export interface Exercise {
     libraryExerciseId: string;
     displayName?: string;
   };
+  /**
+   * XP only (Complex Corrections milestone): the share of this step's reps
+   * that counts toward the XP workload. The Duelist's single-side Snatch →
+   * Thruster was one ×5/hand step worth 5 XP-reps; split into Left ×5 and
+   * Right ×5 (statistics: 10 reps) each step carries 0.5, so XP still
+   * counts 5. Absent = 1. Never read by statistics, damage or volume.
+   */
+  xpRepFactor?: number;
 }
 
 export interface Finisher {
@@ -117,6 +125,40 @@ export interface Workout {
    * See src/utils/equipmentRules.ts.
    */
   flexibleGearCount?: boolean;
+  /**
+   * The workout USED to be flexible (one or two kettlebells) and is fixed
+   * at `gearCount` from this time on (Behemoth, The Duelist — Complex
+   * Corrections milestone). Results recorded before it that used one bell
+   * are still read with the one-bell variants (src/utils/equipmentRules.ts).
+   */
+  flexibleGearCountBefore?: string;
+  /**
+   * No rest phase between rounds — the next round (rung) starts the moment
+   * the previous one is completed (Minotaur, The Descent). Custom Hunt
+   * offers no rest control for it.
+   */
+  noRest?: boolean;
+  /**
+   * A rung ladder's shape. 'pyramid' (default, Minotaur): every movement
+   * climbs to the top rung and back down. 'crossing' (The Descent): over N
+   * rungs the first movement climbs 1 → N while the second descends N → 1.
+   */
+  ladderShape?: 'pyramid' | 'crossing';
+  /**
+   * Chain + Complex workouts: 'inline' = one round is every phase back to
+   * back with no rest between them, rest only between complete rounds
+   * (The Rite, The Sovereign, The Risen). Absent = each Chain pass and the
+   * Complex is its own round.
+   */
+  phaseLayout?: 'inline';
+  /**
+   * The whole sequence is performed on one arm, then again on the other
+   * ("Another arm" — The Crooked). Each step's reps are per arm, so
+   * statistics record them once per arm (left and right equal); XP and
+   * damage still read the steps as authored. Results before `since` keep
+   * the previous reading (one arm's reps).
+   */
+  repeatOnOtherArm?: { since: string };
   rounds: number;
   restSeconds: number;
   roundBonusDamage: number;
@@ -132,6 +174,34 @@ export interface Workout {
   focus: string[];
   /** Used when `sections` is absent — every round repeats this same exercise list. */
   exercises: Exercise[];
+  /**
+   * A change to a flat workout's step LIST (not one step's movement — see
+   * Exercise.previousVersion for that), e.g. The Duelist's single-side
+   * Snatch → Thruster becoming separate Left and Right steps (Correction
+   * Sprint 4). Results completed before `since` are read with
+   * `previousExercises` (src/utils/resultWorkout.ts), so their history is
+   * unchanged. Custom Hunt step keys are positional ("step.3"), so a
+   * configuration made before the change is translated through
+   * `previousStepKeys` (old key → new keys) — see upgradeCustomHuntConfig
+   * in src/utils/customHuntModel.ts; one made after it carries
+   * STRUCTURE_VERSION_KEY = `version` and is read as-is.
+   */
+  structureRevision?: {
+    version: number;
+    since: string;
+    note?: string;
+    /** The step list before `since` (absent: unchanged). */
+    previousExercises?: Exercise[];
+    /** The sections before `since` (The Risen's Chain 1 / Chain 2 / Complex). */
+    previousSections?: { label: string; exercises: Exercise[] }[];
+    /** The round count before `since` (The Sovereign's 6 pass-rounds). */
+    previousRounds?: number;
+    /** The EMOM window before `since`; null = it was not an EMOM workout (Leviathan rested between rounds). */
+    previousEmomSeconds?: number | null;
+    /** The target time before `since` (Leviathan: 1500 s). */
+    previousTargetTimeSeconds?: number;
+    previousStepKeys: Record<string, string[]>;
+  };
   /**
    * Sprint 22: optional per-round exercise lists, for a workout where each
    * round is genuinely different content (e.g. a composite final-boss
@@ -169,6 +239,14 @@ export interface Workout {
    * that ends the attempt unfinished.
    */
   emomMode?: 'open' | 'fixed';
+  /**
+   * A fixed-round EMOM workout whose encounters run different windows,
+   * keyed by hunt id (Leviathan: 3:00 / 2:30 / 2:00). The window includes
+   * the work — never rest on top — and the target time is rounds × window
+   * (see src/utils/roundTiming.ts). Kept on the workout so every saved
+   * result can be read with its own encounter's window.
+   */
+  encounterEmomSeconds?: Record<string, number>;
   finisher: Finisher;
 }
 
@@ -188,6 +266,7 @@ export interface Hunt {
    * behavior for every hunt before Sprint 22.
    */
   restSecondsOverride?: number;
+
   /**
    * Sprint 22: a small number of encounters (Minotaur's later attempts)
    * have no fixed target time in the source material — the target is

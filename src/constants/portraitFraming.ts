@@ -25,6 +25,16 @@ export const PORTRAIT_FRAMING: Record<string, PortraitFraming> = {
   fallen: { centerX: 0.4964, centerY: 0.4794, diameter: 0.9584 },
   unbroken: { centerX: 0.4972, centerY: 0.4839, diameter: 0.9658 },
   colossus: { centerX: 0.4938, centerY: 0.4891, diameter: 0.9676 },
+  // Complex Corrections milestone — measured the same way (circle fit to
+  // the frame's outer edge; the method reproduces every value above to
+  // within 0.001).
+  rite: { centerX: 0.4934, centerY: 0.4834, diameter: 0.9608 },
+  crooked: { centerX: 0.4968, centerY: 0.4823, diameter: 0.9638 },
+  breaking: { centerX: 0.4962, centerY: 0.4823, diameter: 0.9626 },
+  wraith: { centerX: 0.4961, centerY: 0.4825, diameter: 0.9631 },
+  descent: { centerX: 0.4969, centerY: 0.4820, diameter: 0.9633 },
+  risen: { centerX: 0.4969, centerY: 0.4831, diameter: 0.9645 },
+  ravager: { centerX: 0.4972, centerY: 0.4821, diameter: 0.9636 },
 };
 
 /**

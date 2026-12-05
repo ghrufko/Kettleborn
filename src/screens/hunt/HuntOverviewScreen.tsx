@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -21,14 +21,16 @@ import {
   getCustomHuntModel,
   CustomHuntConfig,
   CustomHuntModel,
-  CONFIG_VERSION,
-  CONFIG_VERSION_KEY,
   describeConfig,
   isCanonicalConfig,
+  isConfigMarkerKey,
   isModelConfig,
+  markCustomHuntConfig,
   outerValue,
+  upgradeCustomHuntConfig,
 } from '../../utils/customHuntModel';
-import { getEquipmentRule, resolveGearCount, applyGearVariants } from '../../utils/equipmentRules';
+import { getEquipmentRule, resolveGearCount, applyGearVariants, normalizeSavedSetup } from '../../utils/equipmentRules';
+import { encounterWindowSeconds, hasRestBetweenRounds, withEncounterWindow } from '../../utils/roundTiming';
 import { CustomHuntControls } from '../../components/workout/CustomHuntControls';
 import { PhaseSummary } from '../../components/workout/PhaseSummary';
 import { isOpenEndedWorkout } from '../../../engines/battle/battlePlan';
@@ -41,7 +43,7 @@ import {
 } from '../../utils/encounterLock';
 import { useAppStore } from '../../store';
 import { flavorTextFor } from '../../utils/flavorText';
-import { groupWorkoutPresentation, groupWorkoutStructure } from '../../utils/workoutPresentation';
+import { groupWorkoutPresentation, groupWorkoutStructure, sequenceEndNote } from '../../utils/workoutPresentation';
 import { WorkoutResult, CustomHuntPreset } from '../../models';
 import { convertKgToDisplay, convertDisplayToKg, formatWeightPair } from '../../utils/weight';
 import { getHeaviestOwnedKettlebellKg, getHeaviestMatchedKettlebellPairKg } from '../../utils/equipment';
@@ -72,6 +74,9 @@ function formatRestSeconds(totalSeconds: number): string {
   const seconds = totalSeconds % 60;
   return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
+
+// Keeps a value such as "20 × 2 KG" on one line when its text wraps.
+const NON_BREAKING_SPACE = String.fromCharCode(160);
 
 // Task 4 (Personal Best weight): same weight-display convention already
 // used for "Recent Hunt" on HunterScreen — reused here rather than
@@ -207,10 +212,9 @@ function WeightStepper({
   );
 }
 
-/** A stored config without its format marker — the editable values only. */
+/** A stored config without its format markers — the editable values only. */
 function withoutMarker(config: Record<string, number>): CustomHuntConfig {
-  const { [CONFIG_VERSION_KEY]: _marker, ...values } = config;
-  return values;
+  return Object.fromEntries(Object.entries(config).filter(([key]) => !isConfigMarkerKey(key)));
 }
 
 /** "Phase I — Tactical / Single-Side Ladder" → "Phase I": the short handle of a section label. */
@@ -289,7 +293,15 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monster, hunt, isProgressionLocked, getResultsForHunt]);
-  const lockedConfig: EncounterConfig | null = isProgressionLocked ? lockState.lockedConfig : null;
+  // A locked encounter inherits the previous encounter's setup, made to fit
+  // the current equipment rule (an older one-bell Duelist / Behemoth setup
+  // runs with two bells now — normalizeSavedSetup).
+  // Memoised: the loading effect below depends on it, and a normalised
+  // setup is a new object.
+  const lockedConfig: EncounterConfig | null = useMemo(
+    () => (isProgressionLocked && lockState.lockedConfig && workout ? normalizeSavedSetup(workout, lockState.lockedConfig) : null),
+    [isProgressionLocked, lockState.lockedConfig, workout]
+  );
   // Canonical is always the default selection on open, for every
   // encounter. A saved Custom Hunt preset for this workoutId (if any)
   // still preloads its values below, so switching to Custom Hunt shows
@@ -335,10 +347,18 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
       setGearCount(resolveGearCount(workout, lockedConfig.gearCount));
       setRestSeconds(lockedConfig.restSeconds);
       setStructuralValue(lockedConfig.structuralValue);
-      setModelConfig(isModelConfig(lockedConfig.repsOverrides) ? withoutMarker(lockedConfig.repsOverrides!) : {});
+      // Correction Sprint 4: a config made before the workout's step list
+      // changed (The Duelist) is translated to the current steps.
+      setModelConfig(
+        isModelConfig(lockedConfig.repsOverrides)
+          ? withoutMarker(upgradeCustomHuntConfig(workout, lockedConfig.repsOverrides!))
+          : {}
+      );
       return;
     }
-    getCustomHuntPreset(workout.id).then((preset: CustomHuntPreset | null) => {
+    getCustomHuntPreset(workout.id).then((saved: CustomHuntPreset | null) => {
+      // An older one-bell preset for a now two-bell-only workout loads as two bells.
+      const preset = saved ? normalizeSavedSetup(workout, saved) : null;
       if (preset) {
         // Preset values are preloaded (so switching to Custom Hunt shows
         // the player's last setup), but Canonical is always the default
@@ -360,7 +380,7 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
         // from canonical rather than being misread.
         if (isModelConfig(preset.repsOverrides)) {
           setStructuralValue(preset.customStructureValue ?? null);
-          setModelConfig(withoutMarker(preset.repsOverrides!));
+          setModelConfig(withoutMarker(upgradeCustomHuntConfig(workout, preset.repsOverrides!)));
         } else {
           const model = getCustomHuntModel(workout);
           const sameMeaning = model.kind === 'ladder' || (model.kind === 'template' && model.shape === 'flat');
@@ -546,10 +566,11 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
   // This Encounter-1 Custom Hunt's config: the outer value (null when the
   // model has none) and the phase/step values with the format marker.
   const customOuter = customModel?.outer ? outerValue(customModel, structuralValue) : null;
-  const customConfig: CustomHuntConfig = { [CONFIG_VERSION_KEY]: CONFIG_VERSION, ...modelConfig };
+  const customConfig: CustomHuntConfig = markCustomHuntConfig(workout, modelConfig);
   const customChanged = !isCanonicalConfig(workout, customOuter, customConfig);
   const customNeedsVariants = !!workout.flexibleGearCount && effectiveGearCount === 1;
-  const previewWorkout = applyGearVariants(
+  // An EMOM workout shows this encounter's own window (Leviathan).
+  const previewWorkout = withEncounterWindow(applyGearVariants(
     isProgressionLocked
       ? lockedConfig?.isCustomHunt && (lockedConfig.structuralValue !== null || lockedPreviewHasOverrides)
         ? buildCustomWorkout(
@@ -562,7 +583,7 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
         ? buildCustomWorkout(workout, customOuter ?? 0, customConfig)
         : workout,
     effectiveGearCount
-  );
+  ), hunt);
   // Locked panel rows (Encounter 2/3): the structure — max rung, phase
   // cycles, or rounds — then every other value the locked configuration
   // changed (per-movement/per-step reps, a carry's steps, a phase's reps).
@@ -585,7 +606,7 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
   // step id (Sprint 1's carry steps / phase reps), described as before.
   function legacyLockedOverrideRows() {
     const repsGroups = getRepsCustomizableGroups(workout!);
-    return Object.entries(lockedConfig?.repsOverrides ?? {}).flatMap(([exerciseId, amount]) => {
+    return Object.entries(upgradeCustomHuntConfig(workout!, lockedConfig?.repsOverrides ?? {})).flatMap(([exerciseId, amount]) => {
     const group = repsGroups?.find((candidate) => candidate.exercises.some((exercise) => exercise.id === exerciseId));
     const exercise = group?.exercises.find((candidate) => candidate.id === exerciseId);
     if (!exercise) return [];
@@ -693,6 +714,7 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
             <View style={styles.exerciseList}>
               <WorkoutStructure
                 groups={workoutStructure}
+                endNote={sequenceEndNote(workout)}
                 onExercisePress={(exercise) => {
                   const libraryEntry = exercise.libraryExerciseId
                     ? contentEngine.getExerciseLibraryEntry(exercise.libraryExerciseId)
@@ -781,7 +803,11 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
                         value={`${convertKgToDisplay(lockedConfig.weightBKg, unitPreference)} ${unitPreference}`}
                       />
                     ) : null}
-                    <LockedParam label="Rest" value={formatRestSeconds(lockedConfig.restSeconds)} />
+                    {encounterWindowSeconds(workout, hunt) !== null ? (
+                      <LockedParam label="Window" value={formatRestSeconds(encounterWindowSeconds(workout, hunt)!)} />
+                    ) : hasRestBetweenRounds(workout) ? (
+                      <LockedParam label="Rest" value={formatRestSeconds(lockedConfig.restSeconds)} />
+                    ) : null}
                     {lockedStructureRows.map((row) => (
                       <LockedParam key={row.label} label={row.label} value={row.value} emphasized />
                     ))}
@@ -878,10 +904,13 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
                       {convertKgToDisplay(MAX_WEIGHT_KG, unitPreference)} {unitPreference}.
                     </Text>
                   ) : null}
-                  <View style={styles.customRow}>
-                    <Text style={styles.customRowLabel}>Rest Between Rounds</Text>
-                    <RestStepper value={restSeconds} onChange={setRestSeconds} />
-                  </View>
+                  {/* EMOM and no-rest workouts have no rest to set (Complex Corrections milestone). */}
+                  {hasRestBetweenRounds(workout) ? (
+                    <View style={styles.customRow}>
+                      <Text style={styles.customRowLabel}>Rest Between Rounds</Text>
+                      <RestStepper value={restSeconds} onChange={setRestSeconds} />
+                    </View>
+                  ) : null}
                   {/* Correction Sprint 2: everything else this workout lets the
                       player change, from its own CustomHuntModel — Chain/Complex
                       phases with their cycles and per-movement reps, or the
@@ -934,7 +963,11 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
                     </Text>
                   ) : null}
                   <Text style={styles.modeHint}>
-                    Canonical parameters: {formatRestSeconds(hunt.restSecondsOverride ?? workout.restSeconds)} rest.
+                    {encounterWindowSeconds(workout, hunt) !== null
+                      ? `Canonical parameters: a ${formatRestSeconds(encounterWindowSeconds(workout, hunt)!)} window per round — work and recovery together, no rest on top.`
+                      : hasRestBetweenRounds(workout)
+                        ? `Canonical parameters: ${formatRestSeconds(hunt.restSecondsOverride ?? workout.restSeconds)} rest.`
+                        : `Canonical parameters: no rest — each ${(workout.stepLabel ?? 'round').toLowerCase()} starts as the last one ends.`}
                   </Text>
                 </>
               )}
@@ -946,11 +979,13 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
             workout.estimatedMinutesRange and every timing/target-time
             calculation are unchanged). The next card simply moves up. */}
         <GlassCard style={[styles.section, styles.metaRow]}>
-          <View>
+          <View style={styles.personalBestBlock}>
             <Text style={styles.sectionLabel}>Personal Best</Text>
             <Text style={styles.metaValue}>
               {personalBestResult
-                ? `${formatBestTime(personalBestResult.timeMinutes * 60 + personalBestResult.timeSeconds)} · ${formatResultWeight(personalBestResult)}`
+                ? // The weight stays in one piece (non-breaking spaces), so a narrow
+                  // card wraps at the "·" — "16:30 ·" / "20 × 2 KG" — never mid-value.
+                  `${formatBestTime(personalBestResult.timeMinutes * 60 + personalBestResult.timeSeconds)} · ${formatResultWeight(personalBestResult).replace(/ /g, NON_BREAKING_SPACE)}`
                 : formatBestTime(null)}
             </Text>
           </View>
@@ -1148,6 +1183,16 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    // A guaranteed gutter between the two blocks: at 320 px a long
+    // Personal Best ("16:30 · 20 × 2 KG") used to take its full width and
+    // push Global Best into the card's border.
+    gap: spacing.md,
+  },
+  // Takes the remaining width and lets its value wrap, instead of pushing
+  // Global Best out; at 360 px and wider everything fits on one line as before.
+  personalBestBlock: {
+    flex: 1,
+    minWidth: 0,
   },
   metaValue: {
     fontFamily: fontFamily.monoBold,
@@ -1156,6 +1201,7 @@ const styles = StyleSheet.create({
   },
   difficultyBlock: {
     alignItems: 'flex-end',
+    flexShrink: 0,
   },
   globalBestRow: {
     flexDirection: 'row',

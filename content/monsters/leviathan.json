@@ -29,8 +29,7 @@
       "order": 1,
       "name": "First Encounter",
       "locked": false,
-      "workoutId": "abyss-carry",
-      "restSecondsOverride": 180
+      "workoutId": "abyss-carry"
     },
     {
       "id": "leviathan-second-encounter",
@@ -38,8 +37,7 @@
       "order": 2,
       "name": "Second Encounter",
       "locked": false,
-      "workoutId": "abyss-carry",
-      "restSecondsOverride": 150
+      "workoutId": "abyss-carry"
     },
     {
       "id": "leviathan-final-hunt",
@@ -47,8 +45,7 @@
       "order": 3,
       "name": "Final Hunt",
       "locked": false,
-      "workoutId": "abyss-carry",
-      "restSecondsOverride": 120
+      "workoutId": "abyss-carry"
     }
   ],
   "portraitAsset": "leviathan"

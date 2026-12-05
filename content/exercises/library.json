@@ -20,6 +20,13 @@
       "Letting the bell crash into the rack position"
     ],
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic",
+      "press"
+    ],
     "recommendedWeightRangeKg": [
       12,
       16
@@ -46,6 +53,13 @@
       "Losing the upright torso as fatigue sets in"
     ],
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic",
+      "squat"
+    ],
     "recommendedWeightRangeKg": [
       14,
       18
@@ -72,6 +86,12 @@
       "Overextending the lower back at the top instead of standing tall"
     ],
     "category": "Ballistic",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "recommendedWeightRangeKg": [
       16,
       24
@@ -98,6 +118,12 @@
       "Rushing the lockout instead of standing fully tall"
     ],
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "hinge"
+    ],
     "recommendedWeightRangeKg": [
       16,
       24
@@ -124,6 +150,12 @@
       "Rushing the lockout instead of standing fully tall"
     ],
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "hinge"
+    ],
     "recommendedWeightRangeKg": [
       16,
       24
@@ -150,6 +182,13 @@
       "Leaning to one side with an uneven load"
     ],
     "category": "Carry",
+    "kettlebells": [
+      1,
+      2
+    ],
+    "patterns": [
+      "carry"
+    ],
     "recommendedWeightRangeKg": [
       20,
       32
@@ -176,6 +215,12 @@
       "Leaning to one side with an uneven load"
     ],
     "category": "Carry",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "carry"
+    ],
     "recommendedWeightRangeKg": [
       20,
       32
@@ -202,6 +247,12 @@
       "Losing tension in the midsection between reps"
     ],
     "category": "Ballistic",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "recommendedWeightRangeKg": [
       12,
       20
@@ -228,6 +279,13 @@
       "Rowing with momentum instead of a controlled pull"
     ],
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "pull",
+      "core"
+    ],
     "recommendedWeightRangeKg": [
       10,
       16
@@ -254,6 +312,12 @@
       "Not reaching full depth"
     ],
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "squat"
+    ],
     "recommendedWeightRangeKg": [
       12,
       24
@@ -280,6 +344,13 @@
       "Using too much weight and losing the pulling path"
     ],
     "category": "Ballistic",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic",
+      "pull"
+    ],
     "recommendedWeightRangeKg": [
       12,
       20
@@ -306,6 +377,13 @@
       "Losing wrist alignment overhead"
     ],
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic",
+      "press"
+    ],
     "recommendedWeightRangeKg": [
       14,
       20
@@ -332,6 +410,13 @@
       "Cutting the squat short of full depth"
     ],
     "category": "Grind",
+    "kettlebells": [
+      1,
+      2
+    ],
+    "patterns": [
+      "squat"
+    ],
     "recommendedWeightRangeKg": [
       14,
       24
@@ -358,6 +443,12 @@
       "Rounding the back on the pull from the floor"
     ],
     "category": "Combo",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "recommendedWeightRangeKg": [
       12,
       16
@@ -384,6 +475,12 @@
       "Losing braced tension between reps"
     ],
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "press"
+    ],
     "recommendedWeightRangeKg": [
       10,
       14
@@ -410,6 +507,12 @@
       "Leaning forward instead of sitting straight down"
     ],
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "squat"
+    ],
     "recommendedWeightRangeKg": [
       12,
       18
@@ -419,6 +522,12 @@
     "id": "double-snatch",
     "name": "Double Snatch",
     "category": "Ballistic",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "Two kettlebells driven from the hang to lockout overhead in one explosive pull — the same snatch as a single bell, doubled, demanding twice the hip power and twice the grip endurance.",
     "musclesTrained": [
       "Hips",
@@ -445,6 +554,13 @@
     "id": "double-thruster",
     "name": "Double Thruster",
     "category": "Combo",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "squat",
+      "press"
+    ],
     "description": "A double-bell front squat that rolls directly into a double overhead press — a single continuous movement that punishes any pause between the two halves.",
     "musclesTrained": [
       "Quads",
@@ -471,6 +587,13 @@
     "id": "thruster",
     "name": "Single Thruster",
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "squat",
+      "press"
+    ],
     "description": "The single-bell version of the front squat into overhead press — same continuous demand, with an added anti-rotation challenge from carrying the load on one side.",
     "musclesTrained": [
       "Quads",
@@ -497,6 +620,13 @@
     "id": "bent-over-row",
     "name": "Bent-over Row",
     "category": "Grind",
+    "kettlebells": [
+      1,
+      2
+    ],
+    "patterns": [
+      "pull"
+    ],
     "description": "A hinged-position row, pulling the bell(s) from a straight-arm hang to the ribs — a grind movement that demands a locked, neutral spine under load.",
     "musclesTrained": [
       "Back",
@@ -523,6 +653,12 @@
     "id": "front-rack-carry",
     "name": "Front Rack Carry",
     "category": "Carry",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "carry"
+    ],
     "description": "Two kettlebells held in the front rack position while walking a set distance — a loaded carry that punishes any break in bracing before it punishes the legs.",
     "musclesTrained": [
       "Core",
@@ -549,6 +685,12 @@
     "id": "tactical-double-snatch",
     "name": "Tactical Double Snatch",
     "category": "Ballistic",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A double snatch performed with continuous tension — no dead stop at the bottom, no relaxed lockout at the top — kept technically clean under a descending rep scheme.",
     "musclesTrained": [
       "Hips",
@@ -575,6 +717,12 @@
     "id": "tactical-double-front-squat",
     "name": "Tactical Double Front Squat",
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "squat"
+    ],
     "description": "A double-bell front squat held with strict control through a descending rep scheme — technical precision, not speed, is the whole point.",
     "musclesTrained": [
       "Quads",
@@ -601,6 +749,12 @@
     "id": "tactical-double-press",
     "name": "Tactical Double Press",
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "press"
+    ],
     "description": "A strict double overhead press with no leg drive, no momentum — every rep locked out under full control, even as the round wears on.",
     "musclesTrained": [
       "Shoulders",
@@ -627,6 +781,12 @@
     "id": "tactical-double-clean",
     "name": "Tactical Double Clean",
     "category": "Combo",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A controlled double clean into the rack — no bouncing the bells off the chest, no muscling them up sloppy — every rep resetting technique before the next.",
     "musclesTrained": [
       "Hips",
@@ -653,6 +813,12 @@
     "id": "snatch",
     "name": "Snatch",
     "category": "Ballistic",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A single kettlebell driven from the hang to an overhead lockout in one pull — the foundational ballistic movement every double-bell variation builds on.",
     "musclesTrained": [
       "Hips",
@@ -679,6 +845,12 @@
     "id": "press",
     "name": "Press",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "press"
+    ],
     "description": "A single kettlebell strict-pressed from the rack to lockout — a pure test of one-sided pressing strength with the core resisting the sideways pull of the load.",
     "musclesTrained": [
       "Shoulders",
@@ -705,6 +877,12 @@
     "id": "clean",
     "name": "Clean",
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A single kettlebell pulled from the hang into the rack position — the entry movement for every single-bell pressing and squatting variation.",
     "musclesTrained": [
       "Hips",
@@ -731,6 +909,12 @@
     "id": "double-half-snatch",
     "name": "Double Half Snatch",
     "category": "Ballistic",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A double-bell snatch stopped at the rack instead of finishing overhead — the explosive pull of a snatch without the final lockout, repeated under fatigue.",
     "musclesTrained": [
       "Hips",
@@ -757,6 +941,13 @@
     "id": "reverse-lunge",
     "name": "Reverse Lunge",
     "category": "Grind",
+    "kettlebells": [
+      1,
+      2
+    ],
+    "patterns": [
+      "lunge"
+    ],
     "description": "A single-leg step-back lunge, performed under a double-bell load — a lower-body movement that demands balance as much as strength when everything else in the round is upper-body and hips.",
     "musclesTrained": [
       "Quads",
@@ -783,6 +974,12 @@
     "id": "double-handover-lunge",
     "name": "Double Handover Lunge",
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "lunge"
+    ],
     "description": "A lunge performed with two kettlebells, with each leg working in turn.",
     "musclesTrained": [
       "Quads",
@@ -809,6 +1006,12 @@
     "id": "double-push-press",
     "name": "Double Push Press",
     "category": "Combo",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "press"
+    ],
     "description": "A double-bell press assisted by a short dip and drive from the legs — more weight overhead, faster, by borrowing power from the legs instead of the shoulders alone.",
     "musclesTrained": [
       "Shoulders",
@@ -835,6 +1038,12 @@
     "id": "double-swing",
     "name": "Double Swing",
     "category": "Ballistic",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "Two kettlebells swung from between the legs to chest height using the hips — the same hinge-and-snap as a single swing, doubled, with twice the grip demand.",
     "musclesTrained": [
       "Glutes",
@@ -861,6 +1070,13 @@
     "id": "double-high-pull",
     "name": "Double High Pull",
     "category": "Ballistic",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic",
+      "pull"
+    ],
     "description": "Two kettlebells pulled explosively from the hang to chest height, elbows leading — a ballistic pull that stops short of the overhead lockout, keeping the pace high.",
     "musclesTrained": [
       "Hips",
@@ -887,6 +1103,14 @@
     "id": "snatch-thruster",
     "name": "Snatch / Thruster",
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic",
+      "squat",
+      "press"
+    ],
     "description": "A one-arm kettlebell snatch immediately followed by a thruster on the same side, performed as a single combination rep before switching arms.",
     "musclesTrained": [
       "Shoulders",
@@ -914,6 +1138,12 @@
     "id": "alternating-swing",
     "name": "Alternative Swing",
     "category": "Ballistic",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A single-kettlebell two-hand-style swing performed one arm at a time, passing or switching the bell between hands at the top of each rep instead of staying on one side.",
     "musclesTrained": [
       "Hips",
@@ -940,6 +1170,12 @@
     "id": "switching-swing",
     "name": "Switching Swing",
     "category": "Ballistic",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A single-kettlebell swing performed for a full set on one arm, then handed cleanly to the other arm for an equal set — one deliberate switch mid-exercise, not a swap every rep.",
     "musclesTrained": [
       "Hips",
@@ -966,6 +1202,12 @@
     "id": "floor-press",
     "name": "Floor Press",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "push"
+    ],
     "description": "A kettlebell press performed lying on the back, elbows touching the floor at the bottom of each rep instead of a standing rack position — a shorter, more controlled range of motion.",
     "musclesTrained": [
       "Chest",
@@ -992,6 +1234,12 @@
     "id": "plank-kb-pull-through",
     "name": "Plank + KB Pull Through",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "core"
+    ],
     "description": "A kettlebell dragged from one side to the other underneath a held plank position, one pull-through per rep, while the hips and shoulders resist rotation.",
     "musclesTrained": [
       "Core",
@@ -1018,6 +1266,13 @@
     "id": "snatch-clean-jerk",
     "name": "Snatch / Clean / Jerk",
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic",
+      "press"
+    ],
     "description": "A three-part kettlebell complex — one snatch, one clean, one jerk — performed as a single unbroken sequence before resetting for the next rep.",
     "musclesTrained": [
       "Shoulders",
@@ -1045,6 +1300,15 @@
     "id": "row-clean-thruster",
     "name": "Row / Clean / Thruster",
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "pull",
+      "ballistic",
+      "squat",
+      "press"
+    ],
     "description": "A three-part kettlebell complex — one bent-over row, one clean, one thruster — performed as a single unbroken sequence before resetting for the next rep.",
     "musclesTrained": [
       "Back",
@@ -1072,6 +1336,12 @@
     "id": "snatch-floor",
     "name": "Single Dead Snatch",
     "category": "Ballistic",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A one-arm kettlebell snatch starting from a dead stop on the floor instead of a hang or backswing, forcing a fresh hip-hinge setup on every single rep.",
     "musclesTrained": [
       "Hips",
@@ -1098,6 +1368,12 @@
     "id": "clean-floor",
     "name": "Single Dead Clean",
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A one-arm kettlebell clean starting from a dead stop on the floor, resetting the hip hinge completely between reps instead of cycling the bell in a continuous swing.",
     "musclesTrained": [
       "Hips",
@@ -1124,6 +1400,12 @@
     "id": "alternating-double-clean",
     "name": "Alternating Double Clean",
     "category": "Combo",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "Two kettlebells cleaned to the rack with an alternating tempo — one bell arrives a half-beat ahead of the other — instead of both bells cleaned in a single synchronized motion.",
     "musclesTrained": [
       "Hips",
@@ -1151,6 +1433,12 @@
     "id": "alternating-press",
     "name": "Alternating Press",
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "press"
+    ],
     "description": "Two kettlebells pressed overhead one at a time in a left-right-left-right sequence, the resting bell held in the rack while the other presses.",
     "musclesTrained": [
       "Shoulders",
@@ -1176,6 +1464,12 @@
     "id": "gorilla-row",
     "name": "Gorilla Row",
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "pull"
+    ],
     "description": "Two kettlebells set on the floor in a wide hinge stance, rowed one arm at a time in a left-right-left-right sequence while the other hand stays braced on its own bell.",
     "musclesTrained": [
       "Upper Back",
@@ -1202,6 +1496,13 @@
     "id": "jerk",
     "name": "Jerk",
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic",
+      "press"
+    ],
     "description": "A kettlebell driven overhead from the rack with a dip-drive-catch, the feet re-setting under the bell at the top instead of a single continuous press.",
     "musclesTrained": [
       "Shoulders",
@@ -1227,6 +1528,12 @@
     "id": "tactical-snatch",
     "name": "Tactical Snatch",
     "category": "Ballistic",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A one-arm kettlebell snatch performed at a slower, deliberate tactical tempo — a controlled pause at the top and bottom — rather than the continuous cycling of a standard snatch.",
     "musclesTrained": [
       "Shoulders",
@@ -1253,6 +1560,12 @@
     "id": "floor-deadlift",
     "name": "Single Deadlift",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "hinge"
+    ],
     "description": "A kettlebell deadlifted from a dead stop on the floor to standing, hips driving the bell up rather than the arms, resetting fully between reps.",
     "musclesTrained": [
       "Hips",
@@ -1278,7 +1591,14 @@
   {
     "id": "floor-push",
     "name": "Floor Push",
-    "category": "Grind",
+    "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic",
+      "press"
+    ],
     "description": "A kettlebell cleaned from the floor and pressed overhead in one standing sequence, the bell never resting in the rack before the press begins.",
     "musclesTrained": [
       "Shoulders",
@@ -1305,6 +1625,13 @@
     "id": "floor-clean-push",
     "name": "Single Dead Clean / Push",
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic",
+      "press"
+    ],
     "description": "A kettlebell cleaned from a dead stop on the floor, immediately followed by an overhead push before resetting for the next rep.",
     "musclesTrained": [
       "Hips",
@@ -1332,6 +1659,13 @@
     "id": "double-jerk",
     "name": "Double Jerk",
     "category": "Combo",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic",
+      "press"
+    ],
     "description": "Two kettlebells driven overhead together from the rack with a dip-drive-catch, the feet re-setting under both bells at the top instead of a single continuous press.",
     "musclesTrained": [
       "Shoulders",
@@ -1357,6 +1691,13 @@
     "id": "overhead-lunge",
     "name": "Overhead Lunge",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "lunge",
+      "core"
+    ],
     "description": "A reverse or walking lunge performed while holding a kettlebell locked out overhead, the shoulder and core working to keep the bell stacked while the legs step through the lunge.",
     "musclesTrained": [
       "Shoulders",
@@ -1383,6 +1724,12 @@
     "id": "windmill",
     "name": "Windmill",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "core"
+    ],
     "description": "A kettlebell held locked out overhead while the hips hinge sideways, the free hand reaching toward the floor along the front leg before returning to standing.",
     "musclesTrained": [
       "Obliques",
@@ -1409,6 +1756,14 @@
     "id": "floor-thruster",
     "name": "Single Dead Thruster",
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic",
+      "squat",
+      "press"
+    ],
     "description": "A kettlebell cleaned from a dead stop on the floor directly into a thruster — squat and overhead drive in one motion — before resetting for the next rep.",
     "musclesTrained": [
       "Hips",
@@ -1436,6 +1791,13 @@
     "id": "burpee-kettlebell",
     "name": "Double KB Burpee",
     "category": "Combo",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "conditioning",
+      "ballistic"
+    ],
     "description": "A standard burpee finishing by driving up to grip and clean two kettlebells to the rack, chaining a bodyweight movement directly into the loaded work that follows.",
     "musclesTrained": [
       "Full Body",
@@ -1462,6 +1824,12 @@
     "id": "long-hike-snatch",
     "name": "Double Long-Hike Snatch",
     "category": "Ballistic",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A double kettlebell snatch that starts from an exaggerated hike pass well behind the hips before driving both bells overhead in one motion.",
     "musclesTrained": [
       "Hamstrings",
@@ -1488,6 +1856,12 @@
     "id": "long-hike-clean",
     "name": "Double Long-Hike Clean",
     "category": "Combo",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A double kettlebell clean that starts from the same exaggerated hike pass as the Long-Hike Snatch, driving both bells to the rack instead of overhead.",
     "musclesTrained": [
       "Hamstrings",
@@ -1514,6 +1888,10 @@
     "id": "burpee",
     "name": "Burpee",
     "category": "Combo",
+    "kettlebells": [],
+    "patterns": [
+      "conditioning"
+    ],
     "description": "A bodyweight burpee performed directly beside two racked kettlebells, finishing in a standing position ready to pick them straight back up for the next movement.",
     "musclesTrained": [
       "Full Body",
@@ -1539,6 +1917,12 @@
     "id": "deadlift",
     "name": "Double Deadlift",
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "hinge"
+    ],
     "description": "A standard two-kettlebell deadlift — hinge to grip, drive through the floor to lockout, control back down. The baseline hinge pattern, distinct from the Floor Deadlift's dead-stop reset and Deadlift Side's offset stance.",
     "musclesTrained": [
       "Hamstrings",
@@ -1565,6 +1949,12 @@
     "id": "deep-snatch",
     "name": "Deep Snatch",
     "category": "Ballistic",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A one-arm kettlebell snatch performed from a lower, deeper hike position than a standard Snatch, extending the pull before the bell is driven overhead.",
     "musclesTrained": [
       "Hamstrings",
@@ -1591,6 +1981,12 @@
     "id": "double-deep-snatch",
     "name": "Double Deep Snatch",
     "category": "Ballistic",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "Two kettlebells driven overhead together from a deeper hike position than a standard double snatch, demanding matched timing and control through the longer pull.",
     "musclesTrained": [
       "Hamstrings",
@@ -1618,6 +2014,12 @@
     "id": "floor-pull",
     "name": "Single Dead Pull",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "pull"
+    ],
     "description": "A single kettlebell pulled explosively off the floor to about hip height with a bent-arm row, then returned to a dead stop for the next rep.",
     "musclesTrained": [
       "Back",
@@ -1644,6 +2046,12 @@
     "id": "double-dead-pull",
     "name": "Double Dead Pull",
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "pull"
+    ],
     "description": "Two kettlebells are set on the floor in front of the athlete and pulled from a dead stop with a bent-arm row, then returned to the floor before the next repetition.",
     "musclesTrained": [
       "Back",
@@ -1667,9 +2075,48 @@
     ]
   },
   {
+    "id": "double-pull",
+    "name": "Double Pull",
+    "description": "Two kettlebells pulled together toward the torso with bent arms, elbows leading, then lowered under control — The Breaking's pulling movement.",
+    "musclesTrained": [
+      "Back",
+      "Lats",
+      "Rear Delts",
+      "Grip"
+    ],
+    "benefits": [
+      "Balances the pressing and jerking in the same round",
+      "Builds pulling strength with both bells",
+      "Trains grip under fatigue"
+    ],
+    "commonMistakes": [
+      "Shrugging the shoulders instead of pulling with the back",
+      "Letting the bells swing on the way down",
+      "Rounding the spine"
+    ],
+    "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "pull"
+    ],
+    "recommendedWeightRangeKg": [
+      16,
+      24
+    ]
+  },
+  {
     "id": "single-side-deadlift",
     "name": "Suitcase Deadlift",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "hinge",
+      "core"
+    ],
     "description": "A conventional-stance deadlift performed with one kettlebell on one side of the body, resisting the lateral pull with the core for the full set before switching sides.",
     "musclesTrained": [
       "Hips",
@@ -1697,6 +2144,12 @@
     "id": "single-leg-romanian-deadlift",
     "name": "Single-Leg Romanian Deadlift",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "hinge"
+    ],
     "description": "A one-legged hip hinge holding a kettlebell in the opposite hand, lowering the bell toward the floor while the free leg extends back for balance.",
     "musclesTrained": [
       "Hamstrings",
@@ -1723,6 +2176,12 @@
     "id": "romanian-deadlift",
     "name": "Romanian Deadlift",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "hinge"
+    ],
     "description": "A stiff-legged hip hinge lowering the kettlebell along the shins to a hamstring stretch before driving the hips back through to standing.",
     "musclesTrained": [
       "Hamstrings",
@@ -1749,6 +2208,12 @@
     "id": "single-arm-clean",
     "name": "Single-Arm Clean",
     "category": "Ballistic",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "ballistic"
+    ],
     "description": "A single kettlebell pulled from the hinge and guided into the rack position in one motion, absorbing the bell into the forearm rather than catching it.",
     "musclesTrained": [
       "Hips",
@@ -1775,6 +2240,12 @@
     "id": "single-arm-press",
     "name": "Single-Arm Press",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "press"
+    ],
     "description": "A strict overhead press of one kettlebell from the rack, driving straight up without leg drive or momentum.",
     "musclesTrained": [
       "Shoulders",
@@ -1801,6 +2272,13 @@
     "id": "single-arm-thruster",
     "name": "Single-Arm Thruster",
     "category": "Combo",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "squat",
+      "press"
+    ],
     "description": "A front squat with one kettlebell in the rack, standing explosively out of the bottom to drive the bell overhead in one continuous motion.",
     "musclesTrained": [
       "Legs",
@@ -1827,6 +2305,12 @@
     "id": "double-row",
     "name": "Double Row",
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "pull"
+    ],
     "description": "A hinged-position row with two kettlebells, pulling both bells from a straight-arm hang to the ribs together — a bilateral grind that loads the whole back at once instead of alternating sides.",
     "musclesTrained": [
       "Back",
@@ -1854,6 +2338,13 @@
     "id": "long-cycle",
     "name": "Long Cycle",
     "category": "Combo",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic",
+      "press"
+    ],
     "description": "Two kettlebells cleaned once, then driven overhead in a jerk for every rep of the set without re-cleaning between reps — the rack is held, not reset.",
     "musclesTrained": [
       "Legs",
@@ -1881,6 +2372,14 @@
     "id": "double-long-hike-thruster",
     "name": "Double Long-Hike Thruster",
     "category": "Combo",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "ballistic",
+      "squat",
+      "press"
+    ],
     "description": "A double-bell thruster begun from an extended hike pass, moving through a front squat into a powerful overhead drive.",
     "musclesTrained": [
       "Quads",
@@ -1907,6 +2406,12 @@
     "id": "double-kb-pushup",
     "name": "Double-Kettlebell Push-Up",
     "category": "Grind",
+    "kettlebells": [
+      2
+    ],
+    "patterns": [
+      "push"
+    ],
     "description": "A standard push-up performed with each hand gripping the handle of its own kettlebell instead of the floor, keeping the wrists neutral and adding a small stability demand through the shoulders and core.",
     "musclesTrained": [
       "Chest",
@@ -1933,6 +2438,12 @@
     "id": "single-kb-pushup",
     "name": "Single-Kettlebell Push-Up",
     "category": "Grind",
+    "kettlebells": [
+      1
+    ],
+    "patterns": [
+      "push"
+    ],
     "description": "A push-up with one hand gripping a kettlebell handle and the other flat on the floor, raising one side of the body and adding an anti-rotation demand through the torso.",
     "musclesTrained": [
       "Chest",
@@ -1960,6 +2471,10 @@
     "id": "vertical-pullup",
     "name": "Vertical Pull-Up",
     "category": "Grind",
+    "kettlebells": [],
+    "patterns": [
+      "pull"
+    ],
     "description": "A standard bodyweight pull-up on a vertical bar, pulling the chin over the bar and lowering under control back to a dead hang before the next rep.",
     "musclesTrained": [
       "Lats",

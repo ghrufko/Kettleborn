@@ -58,7 +58,11 @@ function toSingleBell(exercise: Exercise, asOf: string | null): Exercise {
  * recorded before a variant existed exactly as they were read before.
  */
 export function applyGearVariants(workout: Workout, gearCount: 1 | 2, asOf: string | null = null): Workout {
-  if (!workout.flexibleGearCount || gearCount !== 1) return workout;
+  // Behemoth and The Duelist are two-bell only since flexibleGearCountBefore
+  // (Complex Corrections milestone); a one-bell result recorded before that
+  // was a one-bell hunt and keeps reading as one.
+  const wasFlexible = asOf !== null && !!workout.flexibleGearCountBefore && asOf < workout.flexibleGearCountBefore;
+  if (!(workout.flexibleGearCount || wasFlexible) || gearCount !== 1) return workout;
   const swap = (exercises: Exercise[]) => exercises.map((exercise) => toSingleBell(exercise, asOf));
   return {
     ...workout,
@@ -74,6 +78,29 @@ export function applyGearVariants(workout: Workout, gearCount: 1 | 2, asOf: stri
         exercises,
       };
     }),
+  };
+}
+
+/**
+ * A saved setup (a Custom Hunt preset, or the configuration a locked
+ * Encounter 2/3 inherits) made ready to load or launch under the
+ * workout's CURRENT equipment rule. Behemoth and The Duelist are
+ * two-kettlebell only now (Complex Corrections milestone), so a setup saved
+ * with one bell becomes two bells, the second mirroring the first — the
+ * same fallback completeHunt applies. Only the setup being loaded changes:
+ * completed hunts are never touched and keep their one-bell record. A setup
+ * that already fits the rule is returned unchanged (the same object).
+ */
+export function normalizeSavedSetup<T extends { gearCount: 1 | 2; weightKg: number; weightBKg?: number | null }>(
+  workout: Pick<Workout, 'gearCount' | 'flexibleGearCount'>,
+  setup: T
+): T {
+  const gearCount = resolveGearCount(workout, setup.gearCount);
+  if (gearCount === setup.gearCount && (gearCount === 1 || (setup.weightBKg ?? null) !== null)) return setup;
+  return {
+    ...setup,
+    gearCount,
+    weightBKg: gearCount === 2 ? setup.weightBKg ?? setup.weightKg : null,
   };
 }
 

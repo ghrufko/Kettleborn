@@ -20,7 +20,7 @@ const getWorkout = (id: string) => contentEngine.getWorkout(id);
 const byId = (id: string) => contentEngine.getExerciseLibraryEntry(id);
 const sum = (breakdown: any[], id: string) => breakdown.filter((e) => e.exerciseId === id).reduce((s, e) => s + e.totalReps, 0);
 
-test('a fixed two-bell workout can\'t be completed with one bell; a flexible one runs its one-bell movements', async () => {
+test('a fixed two-bell workout can\'t be completed with one bell — Behemoth included since it became two-bell only', async () => {
   const { store } = await H.legacyDevice();
   const hydra = await store.getState().completeHunt({
     monsterId: 'hydra', huntId: 'hydra-first-encounter', workoutId: 'everlasting-cycle',
@@ -34,12 +34,15 @@ test('a fixed two-bell workout can\'t be completed with one bell; a flexible one
     elapsedSeconds: 1500, totalDamageDealt: 1900, criticalHits: 0,
     actualWeightKg: 20, actualGearCount: 1, isCustomHunt: true, restSecondsUsed: 120,
   });
-  assert.equal(behemoth.weightValueB, null, 'one bell kept for a flexible workout');
+  // Complex Corrections milestone: Behemoth is two-bell only, so a one-bell
+  // request is enforced like any fixed two-bell workout.
+  assert.equal(behemoth.weightValueB, 20, 'two bells enforced for Behemoth');
   const summary = store.getState().lastHuntSummary;
-  assert.equal(summary.exerciseBreakdown.find((e: any) => e.exerciseId === 'double-press'), undefined);
-  assert.equal(summary.exerciseBreakdown.find((e: any) => e.exerciseId === 'press').totalReps, 24);
+  assert.equal(summary.exerciseBreakdown.find((e: any) => e.exerciseId === 'double-press').totalReps, 6, 'Phase III: Double Press ×6');
+  assert.equal(summary.exerciseBreakdown.find((e: any) => e.exerciseId === 'press').totalReps, 12 + 6, 'Phases I/II: single-bell press 12 + 6');
   // The saved row reads back the same way.
-  assert.equal(sum(getResultExerciseBreakdown(behemoth, getWorkout, byId), 'press'), 24);
+  assert.equal(sum(getResultExerciseBreakdown(behemoth, getWorkout, byId), 'double-press'), 6);
+  assert.equal(sum(getResultExerciseBreakdown(behemoth, getWorkout, byId), 'press'), 18);
 });
 
 test('a Custom Sovereign (Chain 3 × Complex 2, jerk reps 2) is saved, rebuilt and shown identically after a restart', async () => {
@@ -66,5 +69,9 @@ test('a Custom Sovereign (Chain 3 × Complex 2, jerk reps 2) is saved, rebuilt a
   const rebuilt = getResultExerciseBreakdown(again, getWorkout, byId);
   assert.equal(rebuilt.find((e: any) => e.name === 'Double Jerk').totalReps, 12);
   const snapshot = getEncounterSnapshots(contentEngine.getMonster('atlas'), results, getWorkout).get('atlas-first-encounter');
-  assert.equal(snapshot.workout.rounds, 4, 'the encounter shows its own 3 passes + Complex');
+  // Complex Corrections milestone: one complete round — its own 3 Chain
+  // passes, then the Complex, no rest between them.
+  assert.equal(snapshot.workout.rounds, 1, 'one complete Chain + Complex round');
+  const steps = snapshot.workout.sections ? snapshot.workout.sections[0].exercises : snapshot.workout.exercises;
+  assert.equal(steps.length, 3 * 5 + 5, 'its own 3 passes + the Complex');
 });

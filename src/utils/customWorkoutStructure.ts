@@ -1,5 +1,5 @@
 import type { BattleConfig, Exercise, Workout } from '../models';
-import { buildWorkoutFromModel, isModelConfig } from './customHuntModel';
+import { buildWorkoutFromModel, isModelConfig, upgradeCustomHuntConfig } from './customHuntModel';
 
 /**
  * Task 2 (Custom Training — structural parameters). This module answers
@@ -310,6 +310,9 @@ export function buildCustomWorkout(
   value: number,
   repsOverrides?: Record<string, number>
 ): Workout {
+  // Correction Sprint 4: a configuration made before the workout's step
+  // list changed addresses the previous steps — translate it first.
+  repsOverrides = upgradeCustomHuntConfig(canonicalWorkout, repsOverrides);
   // Correction Sprint 2: a configuration made with the phase/step Custom
   // Hunt model (marked with CONFIG_VERSION_KEY) is built by that model.
   // Anything saved before it — every existing Custom Hunt result and

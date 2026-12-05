@@ -16,7 +16,7 @@ import { groupResultsByDay } from '../../utils/timeline';
 import { getMonsterHistoryEntries } from '../../utils/performanceHistory';
 import { getRPELabel } from '../../utils/rpeLabels';
 import { WorkoutStructure } from '../../components/workout/WorkoutStructure';
-import { groupWorkoutPresentation } from '../../utils/workoutPresentation';
+import { groupWorkoutPresentation, sequenceEndNote } from '../../utils/workoutPresentation';
 import { HuntRank } from '../../utils/huntRank';
 import type { Exercise, Workout, WorkoutResult } from '../../models';
 import { getEncounterSnapshots, EncounterSnapshot } from '../../utils/encounterSnapshot';
@@ -26,6 +26,7 @@ import { WorkoutBlocks } from '../../components/workout/WorkoutBlocks';
 import { getWorkoutBlocks, hasRepeatingSections } from '../../utils/workoutBlocks';
 import { EquipmentIcon } from '../../components/monster/EquipmentIcon';
 import { getMonsterEquipmentRule } from '../../utils/equipmentRules';
+import { encounterWindowSeconds, hasRestBetweenRounds, withEncounterWindow } from '../../utils/roundTiming';
 import { convertKgToDisplay, formatWeightPair } from '../../utils/weight';
 import { useAppStore } from '../../store';
 import { colors, fontFamily, fontSize, lineHeight, spacing, glow } from '../../theme';
@@ -97,7 +98,8 @@ function describeStructure(workout: Workout): string {
   if (sidedMeta && /each side$/.test(sidedMeta)) return sidedMeta;
   const unit = (workout.stepLabel ?? 'Round').toLowerCase();
   const base = `${workout.rounds} ${unit}${workout.rounds === 1 ? '' : 's'}`;
-  if (workout.stepLabel === 'Rung' && workout.sections?.length) {
+  // A crossing ladder (The Descent) has no single top rung — its rung count says it all.
+  if (workout.stepLabel === 'Rung' && workout.sections?.length && workout.ladderShape !== 'crossing') {
     const maxRung = Math.max(...workout.sections.map((section) => section.exercises[0]?.targetReps ?? 0));
     return maxRung > 0 ? `${base} · max rung ${maxRung}` : base;
   }
@@ -147,7 +149,7 @@ function EncounterWorkoutCard({
           }}
         />
       ) : structure.length ? (
-        <WorkoutStructure groups={structure} compact />
+        <WorkoutStructure groups={structure} compact endNote={sequenceEndNote(workout)} />
       ) : (
         // Correction Sprint 3: every other workout reads the way The
         // Sovereign's does — blocks of numbered movements under a heading
@@ -379,7 +381,7 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
                 key={hunt.id}
                 title={`Encounter ${hunt.order} · ${hunt.name}`}
                 subtitle={`${snapshot.workout.name} · ${snapshot.isCustomHunt ? 'Custom Hunt' : 'Canonical'} · ${formatDate(snapshot.result.completedAt)}`}
-                workout={snapshot.workout}
+                workout={withEncounterWindow(snapshot.workout, hunt)}
                 onExercisePress={(exerciseId) => navigation.navigate('ExerciseDetail', { exerciseId })}
                 note={
                   snapshot.isExact
@@ -392,7 +394,11 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
                     label: 'Weight',
                     value: formatWeightPair(snapshot.result.weightValueA, snapshot.result.weightValueB, unitPreference),
                   },
-                  { label: 'Rest', value: formatSecondsClock(snapshot.restSeconds) },
+                  ...(encounterWindowSeconds(snapshot.workout, hunt) !== null
+                    ? [{ label: 'Window', value: formatSecondsClock(encounterWindowSeconds(snapshot.workout, hunt)!) }]
+                    : hasRestBetweenRounds(snapshot.workout)
+                      ? [{ label: 'Rest', value: formatSecondsClock(snapshot.restSeconds) }]
+                      : []),
                   // The time this encounter was cleared in — the time the next
                   // encounter has to beat. The workout's own target time is
                   // never shown in a monster description (Correction Sprint 2).
@@ -409,7 +415,7 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
               key={hunt.id}
               title="First Encounter"
               subtitle={firstWorkout.name}
-              workout={firstWorkout}
+              workout={withEncounterWindow(firstWorkout, hunt)}
               onExercisePress={(exerciseId) => navigation.navigate('ExerciseDetail', { exerciseId })}
               note={null}
               rows={[
@@ -418,7 +424,12 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
                   label: 'Canonical Weight',
                   value: `${convertKgToDisplay(firstWorkout.gearWeightKg, unitPreference)} ${unitPreference} × ${firstWorkout.gearCount}`,
                 },
-                { label: 'Canonical Rest', value: formatSecondsClock(hunt.restSecondsOverride ?? firstWorkout.restSeconds) },
+                // Complex Corrections milestone: EMOM shows its window, no-rest ladders show no rest.
+                ...(encounterWindowSeconds(firstWorkout, hunt) !== null
+                  ? [{ label: 'Canonical Window', value: formatSecondsClock(encounterWindowSeconds(firstWorkout, hunt)!) }]
+                  : hasRestBetweenRounds(firstWorkout)
+                    ? [{ label: 'Canonical Rest', value: formatSecondsClock(hunt.restSecondsOverride ?? firstWorkout.restSeconds) }]
+                    : []),
               ]}
             />
           );

@@ -5,25 +5,30 @@ import { Ionicons } from '@expo/vector-icons';
 import { HuntStackParamList } from '../../navigation/types';
 import { Header, AppBackground } from '../../components/core';
 import { contentEngine } from '../../../engines/content';
-import { MovementCategory } from '../../models';
+import { ExerciseLibraryEntry } from '../../models';
+import { EquipmentIcon } from '../../components/monster/EquipmentIcon';
+import { EquipmentRule } from '../../utils/equipmentRules';
+import { LIBRARY_FILTERS, LibraryFilter, filterLibrary } from '../../utils/exerciseLibraryFilters';
 import { colors, fontFamily, fontSize, radii, spacing } from '../../theme';
 
 type Props = NativeStackScreenProps<HuntStackParamList, 'ExerciseLibrary'>;
 
-const CATEGORY_FILTERS: ('All' | MovementCategory)[] = ['All', 'Ballistic', 'Grind', 'Carry', 'Combo'];
+/** The entry's bell count in the shared 1KB / 2KB mark; null for a bodyweight movement. */
+function libraryEquipmentRule(entry: ExerciseLibraryEntry): EquipmentRule | null {
+  const counts = entry.kettlebells ?? [];
+  if (counts.includes(1) && counts.includes(2)) return { kind: 'flexible', defaultGearCount: 1 };
+  if (counts.includes(2)) return { kind: 'fixed', gearCount: 2 };
+  if (counts.includes(1)) return { kind: 'fixed', gearCount: 1 };
+  return null;
+}
 
 export function ExerciseLibraryScreen({ navigation }: Props) {
   const allEntries = contentEngine.getExerciseLibrary();
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<'All' | MovementCategory>('All');
+  // Correction Sprint 4: ALL · 1KB · 2KB · then the movement categories.
+  const [category, setCategory] = useState<LibraryFilter>('All');
 
-  const entries = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return allEntries
-      .filter((entry) => category === 'All' || entry.category === category)
-      .filter((entry) => !normalizedQuery || entry.name.toLowerCase().includes(normalizedQuery))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [allEntries, query, category]);
+  const entries = useMemo(() => filterLibrary(allEntries, category, query), [allEntries, query, category]);
 
   return (
     <AppBackground style={styles.container}>
@@ -46,12 +51,15 @@ export function ExerciseLibraryScreen({ navigation }: Props) {
         style={styles.filterScroll}
         contentContainerStyle={styles.filterRow}
       >
-        {CATEGORY_FILTERS.map((filter) => {
+        {LIBRARY_FILTERS.map((filter) => {
           const active = filter === category;
           return (
             <Pressable
               key={filter}
               onPress={() => setCategory(filter)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={filter === '1KB' ? 'One kettlebell' : filter === '2KB' ? 'Two kettlebells' : filter}
               style={[styles.filterChip, active && styles.filterChipActive]}
             >
               <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
@@ -66,7 +74,9 @@ export function ExerciseLibraryScreen({ navigation }: Props) {
         {entries.length === 0 ? (
           <Text style={styles.emptyText}>No exercises match your search.</Text>
         ) : (
-          entries.map((entry) => (
+          entries.map((entry) => {
+            const equipment = libraryEquipmentRule(entry);
+            return (
             <Pressable
               key={entry.id}
               onPress={() => navigation.navigate('ExerciseDetail', { exerciseId: entry.id })}
@@ -74,13 +84,17 @@ export function ExerciseLibraryScreen({ navigation }: Props) {
             >
               <View style={styles.rowInfo}>
                 <Text style={styles.rowName}>{entry.name}</Text>
+                <View style={styles.rowMetaLine}>
+                  {equipment ? <EquipmentIcon rule={equipment} variant="inline" /> : <Text style={styles.rowBodyweight}>Bodyweight</Text>}
+                </View>
                 <Text style={styles.rowMuscles}>
                   {entry.category} · {entry.musclesTrained.join(' · ')}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.steel} />
             </Pressable>
-          ))
+            );
+          })
         )}
       </ScrollView>
     </AppBackground>
@@ -190,6 +204,17 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.displayBold,
     fontSize: fontSize.base,
     color: colors.text.primary,
+    textTransform: 'uppercase',
+  },
+  rowMetaLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.xxs,
+  },
+  rowBodyweight: {
+    fontFamily: fontFamily.monoRegular,
+    fontSize: fontSize.xs,
+    color: colors.text.muted,
     textTransform: 'uppercase',
   },
   rowMuscles: {

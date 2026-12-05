@@ -53,6 +53,7 @@ import ravagerLoreData from '../../content/lore/ravager.lore.json';
 import builtInTimerPresetsData from '../../content/timers/builtin-presets.json';
 import exerciseLibraryData from '../../content/exercises/library.json';
 import type { Monster, Workout, Campaign, Hunt, Exercise, Lore, TimerPreset, ExerciseLibraryEntry } from '../../src/models';
+import { exerciseNameKey, formatExerciseName } from '../../src/utils/exerciseNameFormat';
 
 /**
  * Every monster/campaign/lore file needs one line here (Metro requires
@@ -245,6 +246,52 @@ function validateExerciseLibraryEntry(raw: unknown): ExerciseLibraryEntry | null
   return entry;
 }
 
+/**
+ * Correction Sprint 4: sequential combinations read with an arrow
+ * ("Snatch / Press" → "Snatch → Press") on every screen — see
+ * src/utils/exerciseNameFormat.ts. Only player-facing labels change: a
+ * workout step keeps its `name` (the content lookup key) and gets a
+ * formatted `displayName`; library entries keep their ids. Builds new
+ * objects — the imported JSON is never mutated.
+ */
+function withSequenceLabel<T extends { name: string; displayName?: string }>(step: T): T {
+  const label = step.displayName ?? step.name;
+  const formatted = formatExerciseName(label);
+  return formatted === label ? step : { ...step, displayName: formatted };
+}
+
+function formatExerciseLabels(exercise: Exercise): Exercise {
+  const next = withSequenceLabel(exercise);
+  const previousVersion = exercise.previousVersion ? withSequenceLabel(exercise.previousVersion) : undefined;
+  const singleBellVariant = exercise.singleBellVariant ? withSequenceLabel(exercise.singleBellVariant) : undefined;
+  if (next === exercise && previousVersion === exercise.previousVersion && singleBellVariant === exercise.singleBellVariant) {
+    return exercise;
+  }
+  return {
+    ...next,
+    ...(previousVersion ? { previousVersion } : {}),
+    ...(singleBellVariant ? { singleBellVariant } : {}),
+  };
+}
+
+function formatWorkoutLabels(workout: Workout): Workout {
+  const revision = workout.structureRevision;
+  return {
+    ...workout,
+    exercises: workout.exercises.map(formatExerciseLabels),
+    sections: workout.sections?.map((section) => ({ ...section, exercises: section.exercises.map(formatExerciseLabels) })),
+    ...(revision
+      ? {
+          structureRevision: {
+            ...revision,
+            previousExercises: revision.previousExercises?.map(formatExerciseLabels),
+            previousSections: revision.previousSections?.map((section) => ({ ...section, exercises: section.exercises.map(formatExerciseLabels) })),
+          },
+        }
+      : {}),
+  };
+}
+
 class ContentEngineImpl {
   private index: ContentIndex | null = null;
 
@@ -266,7 +313,7 @@ class ContentEngineImpl {
     const workouts = new Map<string, Workout>();
     const workoutRecord = workoutData as Record<string, unknown>;
     Object.values(workoutRecord).forEach((raw) => {
-      const workout = validateWorkout(raw);
+      const workout = formatWorkoutLabels(validateWorkout(raw));
       workouts.set(workout.id, workout);
     });
 
@@ -296,7 +343,13 @@ class ContentEngineImpl {
     (exerciseLibraryData as unknown[]).forEach((raw) => {
       const entry = validateExerciseLibraryEntry(raw);
       if (entry) {
-        exerciseLibrary.set(entry.id, entry);
+        exerciseLibrary.set(entry.id, {
+          ...entry,
+          name: formatExerciseName(entry.name),
+          // Metadata added in Correction Sprint 4; an entry without it reads as "unknown", never guessed.
+          kettlebells: Array.isArray(entry.kettlebells) ? entry.kettlebells : [],
+          patterns: Array.isArray(entry.patterns) ? entry.patterns : [],
+        });
       }
     });
 
@@ -361,16 +414,18 @@ class ContentEngineImpl {
   }
 
   getExerciseLibraryEntryByName(name: string): ExerciseLibraryEntry | undefined {
-    const normalized = name.trim().toLowerCase();
-    return this.getExerciseLibrary().find((entry) => entry.name.toLowerCase() === normalized);
+    // Formatted on both sides: a step's authored "Snatch / Thruster" and a
+    // stored "Snatch / Thruster" snapshot find the "Snatch → Thruster" entry.
+    const normalized = exerciseNameKey(name);
+    return this.getExerciseLibrary().find((entry) => exerciseNameKey(entry.name) === normalized);
   }
 
   /** Derived by scanning all loaded workouts — no stored relation to keep in sync. */
   getWorkoutsContainingExercise(exerciseName: string): Workout[] {
-    const normalized = exerciseName.trim().toLowerCase();
+    const normalized = exerciseNameKey(exerciseName);
     const exerciseLibrary = this.requireIndex().exerciseLibrary;
     const selectedExercise = Array.from(exerciseLibrary.values()).find(
-      (entry) => entry.name.trim().toLowerCase() === normalized
+      (entry) => exerciseNameKey(entry.name) === normalized
     );
 
     return Array.from(this.requireIndex().workouts.values()).filter((workout) => {
@@ -378,7 +433,7 @@ class ContentEngineImpl {
         ? workout.sections.flatMap((section) => section.exercises)
         : workout.exercises;
       return exercises.some((exercise) => {
-        if (exercise.name.trim().toLowerCase() === normalized) return true;
+        if (exerciseNameKey(exercise.name) === normalized) return true;
         if (selectedExercise && exercise.libraryExerciseId === selectedExercise.id) return true;
         return Boolean(selectedExercise && exercise.components?.some(
           (component) => component.libraryExerciseId === selectedExercise.id

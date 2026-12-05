@@ -107,10 +107,10 @@ function isBareHandLabel(label: string | undefined, hand: 'Left' | 'Right'): boo
  * - 'next-hand': Left Hand → Right Hand of the same round, no rest.
  * - 'rest': rest, then the next round.
  */
-export type RoundCompletionOutcome = 'workout-complete' | 'next-window' | 'next-hand' | 'rest';
+export type RoundCompletionOutcome = 'workout-complete' | 'next-window' | 'next-hand' | 'next-round' | 'rest';
 
 export function getRoundCompletionOutcome(
-  workout: Pick<Workout, 'emomSeconds' | 'emomMode' | 'rounds' | 'sections'>,
+  workout: Pick<Workout, 'emomSeconds' | 'emomMode' | 'rounds' | 'sections' | 'noRest'>,
   round: number
 ): RoundCompletionOutcome {
   if (workout.emomSeconds) {
@@ -121,6 +121,11 @@ export function getRoundCompletionOutcome(
   }
   if (round >= workout.rounds) {
     return 'workout-complete';
+  }
+  // A no-rest workout (Minotaur's and The Descent's ladders): the next
+  // rung starts the moment this one is completed — no rest phase at all.
+  if (workout.noRest) {
+    return 'next-round';
   }
   const currentLabel = workout.sections?.[round - 1]?.label;
   const nextLabel = workout.sections?.[round]?.label;
@@ -319,7 +324,7 @@ export function useWorkoutSession(
     // this same completeRound the next time it's called, once Right
     // Hand itself completes — same function, same logic, just run again
     // one round later; nothing new to keep in sync.
-    if (outcome === 'next-hand') {
+    if (outcome === 'next-hand' || outcome === 'next-round') {
       setCurrentRound(round + 1);
       setCurrentRoundElapsedSeconds(0);
       setPhase('round');
