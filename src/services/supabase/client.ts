@@ -39,7 +39,7 @@ export function getSupabaseClient(): SupabaseClient<Database> | null {
     return null;
   }
 
-  cachedClient = createClient<Database>(state.url, state.anonKey, {
+  cachedClient = createClient<Database>(state.url, state.publishableKey, {
     auth: {
       // Phase 2.4: sign-in is real now, so a session can actually
       // exist — persist and auto-refresh it. Storage adapter differs

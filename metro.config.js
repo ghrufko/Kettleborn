@@ -1,5 +1,10 @@
 // Learn more https://docs.expo.dev/guides/customizing-metro
 const { getDefaultConfig } = require('expo/metro-config');
+const { assertNoSecretsInPublicEnv } = require('./scripts/public-env-guard');
+
+// EXPO_PUBLIC_* values are inlined into the public bundle: refuse to build
+// if one holds a secret/service_role key (names only, never values).
+assertNoSecretsInPublicEnv(process.env);
 
 const config = getDefaultConfig(__dirname);
 

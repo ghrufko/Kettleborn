@@ -10,7 +10,8 @@
 # variables), inlined into the bundle at build time — a change needs a
 # new deploy:
 #   EXPO_PUBLIC_SUPABASE_URL
-#   EXPO_PUBLIC_SUPABASE_ANON_KEY   (the public sb_publishable_... key — never a secret/service_role key)
+#   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY   (the public sb_publishable_... key — never a secret/service_role key;
+#                                          replaces EXPO_PUBLIC_SUPABASE_ANON_KEY, which is no longer read)
 # Without them the site still builds and runs in local guest mode, with
 # cloud accounts shown as unavailable.
 #

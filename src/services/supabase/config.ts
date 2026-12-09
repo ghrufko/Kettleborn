@@ -4,12 +4,19 @@
  * env var prefixed EXPO_PUBLIC_ — no extra babel/webpack config needed,
  * confirmed against this project's existing babel.config.js). Neither
  * value is a secret: EXPO_PUBLIC_SUPABASE_URL is a public project
- * endpoint, and EXPO_PUBLIC_SUPABASE_ANON_KEY holds Supabase's
+ * endpoint, and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY holds Supabase's
  * publishable key (`sb_publishable_...`), which is designed to be shipped
  * in client code and is meaningless without Row Level Security enforcing
  * access — see supabase/README.md's "Why public client keys are not
- * secrets" section. The variable keeps its historical name; the legacy
- * JWT-based anon key it used to hold is no longer accepted.
+ * secrets" section.
+ *
+ * API-key migration: EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY replaces
+ * EXPO_PUBLIC_SUPABASE_ANON_KEY. The old name is deliberately NOT read
+ * anywhere in client code: Expo inlines every EXPO_PUBLIC_ variable the
+ * code references, so reading it (even only to warn) would copy whatever
+ * it still holds into the bundle. Only a `sb_publishable_` key is
+ * accepted — legacy JWT keys (anon or service_role) and secret keys
+ * (`sb_secret_`) are refused, and the app stays in local guest mode.
  *
  * This module never throws and never performs I/O — it only inspects
  * process.env synchronously, so calling it costs nothing and cannot fail
@@ -18,27 +25,28 @@
 
 export type SupabaseConfigInvalidReason =
   | 'missing_url'
-  | 'missing_anon_key'
+  | 'missing_publishable_key'
   | 'malformed_url'
-  | 'anon_key_too_short'
-  | 'secret_key_in_anon_key_slot'
-  | 'legacy_jwt_key';
+  | 'publishable_key_too_short'
+  | 'secret_key_in_publishable_key_slot'
+  | 'legacy_jwt_key'
+  | 'not_a_publishable_key';
 
 export type SupabaseConfigState =
   | { status: 'unconfigured' }
   | { status: 'invalid'; reason: SupabaseConfigInvalidReason; detail: string }
-  | { status: 'configured'; url: string; anonKey: string };
+  | { status: 'configured'; url: string; publishableKey: string };
 
 /**
- * Best-effort detection of a service-role/secret key placed where the
- * public anon key belongs — a config mistake with real consequences (a
+ * Best-effort detection of a secret/service-role key placed where the
+ * publishable key belongs — a config mistake with real consequences (a
  * secret key bypasses RLS entirely), so it's worth catching even
  * heuristically. Never attempts to verify the key cryptographically; this
  * is a shape/role sanity check on a key we already trust was issued by
  * Supabase, not an authenticity check.
  */
 function looksLikeSecretKey(key: string): boolean {
-  // Supabase's 2024+ API key format: publishable keys start with
+  // Supabase's current API key format: publishable keys start with
   // `sb_publishable_`, secret keys with `sb_secret_`.
   if (key.startsWith('sb_secret_')) {
     return true;
@@ -61,17 +69,17 @@ function looksLikeSecretKey(key: string): boolean {
       }
     } catch {
       // Not decodable — this heuristic simply doesn't apply; fall through
-      // to treating the key as plausible.
+      // to the remaining checks.
     }
   }
   return false;
 }
 
 /**
- * The legacy JWT-based API keys (anon and service_role) are being retired
- * in favour of `sb_publishable_` / `sb_secret_` keys, and this project is
- * disabling them, so a JWT-shaped value here is a stale configuration: reject
- * it rather than build a client that every request would fail with.
+ * The legacy JWT-based API keys (anon and service_role) are retired in
+ * favour of `sb_publishable_` / `sb_secret_` keys, so a JWT-shaped value
+ * here is a stale configuration: reject it rather than build a client that
+ * every request would fail with once the legacy keys are deactivated.
  */
 function looksLikeLegacyJwtKey(key: string): boolean {
   return /^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/.test(key);
@@ -84,24 +92,26 @@ function looksLikeLegacyJwtKey(key: string): boolean {
  * decision should cache the result themselves, see client.ts).
  */
 export function getSupabaseConfigState(): SupabaseConfigState {
+  // Both must stay literal `process.env.EXPO_PUBLIC_...` member accesses for Expo to inline them.
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
-  const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
 
-  if (!url && !anonKey) {
+  if (!url && !publishableKey) {
     return { status: 'unconfigured' };
   }
   if (!url) {
     return {
       status: 'invalid',
       reason: 'missing_url',
-      detail: 'EXPO_PUBLIC_SUPABASE_ANON_KEY is set but EXPO_PUBLIC_SUPABASE_URL is not.',
+      detail: 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY is set but EXPO_PUBLIC_SUPABASE_URL is not.',
     };
   }
-  if (!anonKey) {
+  if (!publishableKey) {
     return {
       status: 'invalid',
-      reason: 'missing_anon_key',
-      detail: 'EXPO_PUBLIC_SUPABASE_URL is set but EXPO_PUBLIC_SUPABASE_ANON_KEY is not.',
+      reason: 'missing_publishable_key',
+      detail:
+        'EXPO_PUBLIC_SUPABASE_URL is set but EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not. It replaces EXPO_PUBLIC_SUPABASE_ANON_KEY, which is no longer read — see supabase/README.md.',
     };
   }
 
@@ -122,33 +132,42 @@ export function getSupabaseConfigState(): SupabaseConfigState {
     };
   }
 
-  if (anonKey.length < 20) {
+  if (publishableKey.length < 20) {
     return {
       status: 'invalid',
-      reason: 'anon_key_too_short',
-      detail: 'EXPO_PUBLIC_SUPABASE_ANON_KEY is implausibly short to be a real Supabase key.',
+      reason: 'publishable_key_too_short',
+      detail: 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY is implausibly short to be a real Supabase key.',
     };
   }
 
-  if (looksLikeSecretKey(anonKey)) {
+  if (looksLikeSecretKey(publishableKey)) {
     return {
       status: 'invalid',
-      reason: 'secret_key_in_anon_key_slot',
+      reason: 'secret_key_in_publishable_key_slot',
       detail:
-        'EXPO_PUBLIC_SUPABASE_ANON_KEY appears to be a service-role/secret key, not a publishable/anon key. Refusing to use a secret key client-side — see supabase/README.md.',
+        'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY appears to be a secret/service-role key, not a publishable key. Refusing to use a secret key client-side — see supabase/README.md.',
     };
   }
 
-  if (looksLikeLegacyJwtKey(anonKey)) {
+  if (looksLikeLegacyJwtKey(publishableKey)) {
     return {
       status: 'invalid',
       reason: 'legacy_jwt_key',
       detail:
-        'EXPO_PUBLIC_SUPABASE_ANON_KEY is a legacy JWT-based anon key. Use the project\'s publishable key (sb_publishable_...) instead — see supabase/README.md.',
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY holds a legacy JWT-based key. Use the project's publishable key (sb_publishable_...) instead — see supabase/README.md.",
     };
   }
 
-  return { status: 'configured', url, anonKey };
+  if (!publishableKey.startsWith('sb_publishable_')) {
+    return {
+      status: 'invalid',
+      reason: 'not_a_publishable_key',
+      detail:
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be the project's publishable key (it starts with sb_publishable_) — see supabase/README.md.",
+    };
+  }
+
+  return { status: 'configured', url, publishableKey };
 }
 
 /** Convenience check that doesn't require the caller to pattern-match the state. */
