@@ -10,6 +10,7 @@ import { ExerciseStats } from '../../utils/exerciseStats';
 import { ExtraExerciseStats } from '../../utils/extraExerciseStats';
 import { convertKgToDisplay } from '../../utils/weight';
 import { colors, fontFamily, fontSize, lineHeight, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<HuntStackParamList, 'ExerciseDetail'>;
 
@@ -41,6 +42,8 @@ function formatLastPerformed(iso: string | null): string {
 
 export function ExerciseDetailScreen({ route, navigation }: Props) {
   const { exerciseId } = route.params;
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const entry = contentEngine.getExerciseLibraryEntry(exerciseId);
   const getExerciseStatsById = useAppStore((state) => state.getExerciseStatsById);
   const getExtraExerciseStatsById = useAppStore((state) => state.getExtraExerciseStatsById);
@@ -80,7 +83,7 @@ export function ExerciseDetailScreen({ route, navigation }: Props) {
   return (
     <View style={styles.container}>
       <Header title={entry.name} onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, frame('reading')]}>
         <View style={styles.categoryPill}>
           <Text style={styles.categoryText}>{entry.category}</Text>
         </View>

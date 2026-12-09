@@ -8,6 +8,7 @@ import { useAppStore } from '../../store';
 import { Equipment } from '../../models';
 import { convertKgToDisplay, convertDisplayToKg } from '../../utils/weight';
 import { colors, controls, fontFamily, fontSize, radii, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<ForgeStackParamList, 'Forge'>;
 
@@ -97,6 +98,8 @@ function KettlebellRow({
 }
 
 export function ForgeScreen({ navigation }: Props) {
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const equipment = useAppStore((state) => state.equipment);
   const unitPreference = useAppStore((state) => state.settings?.unitPreference ?? 'kg');
   const saveEquipment = useAppStore((state) => state.saveEquipment);
@@ -150,7 +153,7 @@ export function ForgeScreen({ navigation }: Props) {
   return (
     <View style={styles.container}>
       <Header title="Forge" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, frame('reading')]}>
         <GlassCard>
           <Text style={styles.sectionLabel}>Your Kettlebells</Text>
           {kettlebells.length === 0 ? (

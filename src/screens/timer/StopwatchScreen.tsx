@@ -27,6 +27,8 @@ import {
   startCountdown,
 } from '../../utils/stopwatchClock';
 import { colors, fontFamily, fontSize, radii, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
+import { getActiveHuntDesktopMetrics } from '../../utils/responsiveLayout';
 
 type Props = NativeStackScreenProps<TimerStackParamList, 'Stopwatch'>;
 
@@ -56,6 +58,11 @@ const DISPLAY_TICK_MS = 250;
  * is why Reset and Discard used to do nothing in the PWA.
  */
 export function StopwatchScreen({ navigation }: Props) {
+  // Desktop Support: centred column and a larger clock on a laptop.
+  const responsive = useResponsiveLayout();
+  const desktopClock = responsive.isDesktop
+    ? { fontSize: getActiveHuntDesktopMetrics(responsive.width, responsive.height).timerDigitSize }
+    : null;
   const saveStopwatchResult = useAppStore((state) => state.saveStopwatchResult);
   const [clock, setClock] = useState<StopwatchClock>(IDLE_CLOCK);
   const clockRef = useRef(clock);
@@ -148,7 +155,7 @@ export function StopwatchScreen({ navigation }: Props) {
     return (
       <AppBackground style={styles.container}>
         <Header title="Stopwatch" onBack={() => navigation.navigate('TimerHome')} />
-        <View style={styles.savedWrap}>
+        <View style={[styles.savedWrap, responsive.frame('reading')]}>
           <Ionicons name="checkmark-circle" size={56} color={colors.gold} />
           <Text style={styles.savedTitle}>Session Saved</Text>
           <Text style={styles.savedTime}>{formatElapsed(elapsed)}</Text>
@@ -167,7 +174,7 @@ export function StopwatchScreen({ navigation }: Props) {
   return (
     <AppBackground style={styles.container}>
       <Header title="Stopwatch" onBack={() => navigation.navigate('TimerHome')} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, responsive.frame('reading')]}>
         {clock.phase === 'countdown' ? (
           <GlassCard style={styles.countdownCard} glow="md">
             <Text style={styles.sectionLabel}>Get Ready</Text>
@@ -200,7 +207,7 @@ export function StopwatchScreen({ navigation }: Props) {
             {hasLaps && clock.phase !== 'reviewing' ? (
               <>
                 <Text
-                  style={[styles.clockText, clock.phase === 'paused' && styles.clockTextPaused]}
+                  style={[styles.clockText, desktopClock, clock.phase === 'paused' && styles.clockTextPaused]}
                   accessibilityLabel={`Current lap ${formatElapsed(currentLap)}`}
                 >
                   {formatElapsed(currentLap)}
@@ -220,7 +227,7 @@ export function StopwatchScreen({ navigation }: Props) {
                 </View>
               </>
             ) : (
-              <Text style={[styles.clockText, clock.phase === 'paused' && styles.clockTextPaused]}>
+              <Text style={[styles.clockText, desktopClock, clock.phase === 'paused' && styles.clockTextPaused]}>
                 {formatElapsed(elapsed)}
               </Text>
             )}

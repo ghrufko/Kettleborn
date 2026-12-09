@@ -26,6 +26,7 @@ import {
 import { WorkoutResult, CustomWorkoutResult, StopwatchResult, TimerResult } from '../../models';
 import { ChronicleStackParamList, MainTabsParamList } from '../../navigation/types';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 function formatElapsed(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
@@ -43,6 +44,8 @@ const RANK_COLORS: Record<string, string> = {
 };
 
 export function ChronicleScreen() {
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const navigation = useNavigation<NavigationProp<ChronicleStackParamList>>();
   const tabNavigation = navigation.getParent<NavigationProp<MainTabsParamList>>();
   const chronicle = useAppStore((state) => state.chronicle);
@@ -146,7 +149,7 @@ export function ChronicleScreen() {
   return (
     <AppBackground style={styles.container}>
       <Header title="Hunter's Journal" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, frame('reading')]}>
         <GlassCard>
           <Text style={styles.sectionLabel}>Lifetime Record</Text>
           <View style={styles.statRow}>

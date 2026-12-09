@@ -48,6 +48,7 @@ import { WorkoutResult, CustomHuntPreset } from '../../models';
 import { convertKgToDisplay, convertDisplayToKg, formatWeightPair } from '../../utils/weight';
 import { getHeaviestOwnedKettlebellKg, getHeaviestMatchedKettlebellPairKg } from '../../utils/equipment';
 import { colors, controls, fontFamily, fontSize, radii, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<HuntStackParamList, 'HuntOverview'>;
 
@@ -242,6 +243,7 @@ function LockedParam({ label, value, emphasized = false }: { label: string; valu
 
 export function HuntOverviewScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { isDesktop, frame } = useResponsiveLayout();
   const { monsterId, huntId } = route.params;
   const hunt = contentEngine.getHunt(monsterId, huntId);
   const monster = contentEngine.getMonster(monsterId);
@@ -661,13 +663,10 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
   const exercisePreviewDensity: 'normal' | 'compact' | 'dense' =
     totalPreviewRows >= 16 ? 'dense' : totalPreviewRows >= 9 ? 'compact' : 'normal';
 
-  return (
-    <AppBackground
-      style={styles.container}
-      atmosphericColor={getAtmosphericColor(monster.personality, monster.accentColor)}
-    >
-      <Header title={hunt.name} onBack={() => navigation.goBack()} />
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+  // Desktop Support: the brief's sections as named pieces — two columns on
+  // a desktop window, this exact order on phones.
+  const briefHeaderSection = (
+    <>
         <View style={styles.briefHeader}>
           <View style={styles.portrait}>
             {portraitSource ? (
@@ -695,7 +694,10 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
             ))}
           </View>
         </View>
-
+    </>
+  );
+  const workoutCardSection = (
+    <>
         <GlassCard style={styles.section}>
           <Text style={styles.sectionLabel}>Workout</Text>
           {previewModel.kind === 'phased' ? (
@@ -760,7 +762,10 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
             <Text style={styles.finisherScheme}>{workout.finisher.scheme}</Text>
           </View>
         </GlassCard>
-
+    </>
+  );
+  const modeCardSection = (
+    <>
         <GlassCard style={styles.section}>
           {isProgressionLocked ? (
             <>
@@ -974,7 +979,10 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
             </>
           )}
         </GlassCard>
-
+    </>
+  );
+  const bestCardSection = (
+    <>
         {/* Estimated Time is temporarily hidden (presentation only —
             workout.estimatedMinutesRange and every timing/target-time
             calculation are unchanged). The next card simply moves up. */}
@@ -997,16 +1005,54 @@ export function HuntOverviewScreen({ route, navigation }: Props) {
             </View>
           </View>
         </GlassCard>
+    </>
+  );
+  const beginHuntButton = (
+    <Button
+      label="Begin Hunt"
+      disabled={isProgressionLocked ? !lockedConfig : !isWeightValid || !isWeightBValid}
+      onPress={beginHunt}
+      style={[styles.beginButton, isDesktop && styles.beginButtonDesktop]}
+    />
+  );
+
+  return (
+    <AppBackground
+      style={styles.container}
+      atmosphericColor={getAtmosphericColor(monster.personality, monster.accentColor)}
+    >
+      <Header title={hunt.name} onBack={() => navigation.goBack()} />
+      <ScrollView style={styles.scrollView} contentContainerStyle={[styles.content, frame('wide')]}>
+        {isDesktop ? (
+          <View style={styles.desktopColumns}>
+            {/* Left: the monster and the workout it asks for. */}
+            <View style={styles.desktopColumnLeft}>
+              {briefHeaderSection}
+              {workoutCardSection}
+            </View>
+            {/* Right: how you'll fight it, your record, and Begin. */}
+            <View style={styles.desktopColumnRight}>
+              {modeCardSection}
+              {bestCardSection}
+              {beginHuntButton}
+            </View>
+          </View>
+        ) : (
+          <>
+            {briefHeaderSection}
+            {workoutCardSection}
+            {modeCardSection}
+            {bestCardSection}
+          </>
+        )}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
-        <Button
-          label="Begin Hunt"
-          disabled={isProgressionLocked ? !lockedConfig : !isWeightValid || !isWeightBValid}
-          onPress={beginHunt}
-          style={styles.beginButton}
-        />
-      </View>
+      {/* Desktop: Begin Hunt sits at the end of the right column instead. */}
+      {!isDesktop ? (
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+          {beginHuntButton}
+        </View>
+      ) : null}
     </AppBackground>
   );
 }
@@ -1254,6 +1300,27 @@ const styles = StyleSheet.create({
   },
   beginButton: {
     width: '100%',
+  },
+  // Desktop Support: two columns inside the capped content frame.
+  beginButtonDesktop: {
+    minHeight: 56,
+    marginTop: spacing.xs,
+  },
+  desktopColumns: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xl,
+  },
+  desktopColumnLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.sm,
+  },
+  desktopColumnRight: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.sm,
   },
   // Custom Hunt: "Training Mode" card styles. miniToggle*/restStepper*
   // mirror TimerBuilderScreen's local MiniToggle/Stepper visual pattern

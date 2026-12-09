@@ -10,6 +10,7 @@ import { getCampaignState, isCampaignComplete } from '../../utils/campaignState'
 import { getTerritoryArt, TERRITORY_ACCENT } from '../../constants/territoryArt';
 import { useAppStore } from '../../store';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<HuntStackParamList, 'Hunt'>;
 
@@ -34,6 +35,11 @@ const STATE_LABEL: Record<string, string> = {
 export function HuntScreen({ navigation }: Props) {
   const monsterProgress = useAppStore((state) => state.monsterProgress);
   const campaigns = contentEngine.getAllCampaigns();
+  // Desktop Support: the three territories sit side by side as taller
+  // tiles on a desktop window; phones keep the stacked list.
+  const { isDesktop, frame, height } = useResponsiveLayout();
+  // Tile art grows with the window so the row fills a tall screen too.
+  const desktopHeroHeight = Math.max(HERO_HEIGHT_DESKTOP, Math.min(520, height - 380));
 
   return (
     <View style={styles.container}>
@@ -43,7 +49,7 @@ export function HuntScreen({ navigation }: Props) {
         rightAccessibilityLabel="Exercise Library"
         onRightPress={() => navigation.navigate('ExerciseLibrary')}
       />
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView contentContainerStyle={[styles.list, frame('wide'), isDesktop && styles.listGrid]}>
         {campaigns.map((campaign) => {
           const state = getCampaignState(campaigns, campaign.id, monsterProgress);
           const isLocked = state === 'locked';
@@ -59,7 +65,7 @@ export function HuntScreen({ navigation }: Props) {
               key={campaign.id}
               disabled={isLocked}
               onPress={() => navigation.navigate('WorldMap', { campaignId: campaign.id })}
-              style={({ pressed }) => [pressed && !isLocked && styles.pressed]}
+              style={({ pressed }) => [isDesktop && styles.gridItem, pressed && !isLocked && styles.pressed]}
             >
               <GlassCard
                 padded={false}
@@ -72,12 +78,12 @@ export function HuntScreen({ navigation }: Props) {
                     atmosphere layer is built. Either way a solid dark scrim
                     sits at the bottom so the name/tagline stay readable
                     regardless of what's behind them. */}
-                <View style={[styles.hero, { backgroundColor: `${accentColor}22` }]}>
+                <View style={[styles.hero, isDesktop && { height: desktopHeroHeight }, { backgroundColor: `${accentColor}22` }]}>
                   {heroSource ? (
                     <Image source={heroSource} style={styles.heroImage} resizeMode="cover" />
                   ) : null}
                   <View style={[styles.heroBorder, { borderColor: `${accentColor}55` }]} />
-                  <View style={styles.heroScrim} />
+                  <View style={[styles.heroScrim, isDesktop && { height: Math.round(desktopHeroHeight * 0.36) }]} />
                   <View style={styles.heroTextWrap}>
                     <Text style={[styles.territoryName, isLocked && styles.dimmed]}>{campaign.name}</Text>
                     {!isLocked && campaign.id !== 'main-campaign' ? (
@@ -136,6 +142,7 @@ export function HuntScreen({ navigation }: Props) {
 }
 
 const HERO_HEIGHT = 150;
+const HERO_HEIGHT_DESKTOP = 280;
 
 const styles = StyleSheet.create({
   container: {
@@ -152,6 +159,15 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
+  },
+  listGrid: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingTop: spacing.lg,
+  },
+  gridItem: {
+    flex: 1,
+    minWidth: 0,
   },
   card: {
     width: '100%',

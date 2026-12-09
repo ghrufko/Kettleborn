@@ -13,6 +13,7 @@ import { formatWeightPair } from '../../utils/weight';
 import { formatCount } from '../../utils/countFormat';
 import { contentEngine } from '../../../engines/content';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<TimerStackParamList, 'CustomWorkoutSession'>;
 
@@ -47,6 +48,8 @@ const MISSING_WORKOUT = customWorkoutToWorkout({
  */
 export function CustomWorkoutSessionScreen({ route, navigation }: Props) {
   const { customWorkoutId } = route.params;
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const userCustomWorkouts = useAppStore((state) => state.userCustomWorkouts);
   const saveCustomWorkoutResult = useAppStore((state) => state.saveCustomWorkoutResult);
   const unitPreference = useAppStore((state) => state.settings?.unitPreference ?? 'kg');
@@ -119,7 +122,7 @@ export function CustomWorkoutSessionScreen({ route, navigation }: Props) {
     return (
       <AppBackground style={styles.container}>
         <Header title="Custom Workout" />
-        <View style={styles.finishedWrap}>
+        <View style={[styles.finishedWrap, frame('reading')]}>
           <Ionicons name="checkmark-circle" size={56} color={colors.gold} />
           <Text style={styles.finishedTitle}>Workout Complete</Text>
           <Text style={styles.finishedName}>{customWorkout.name}</Text>
@@ -143,7 +146,7 @@ export function CustomWorkoutSessionScreen({ route, navigation }: Props) {
         <EquipmentIcon rule={{ kind: 'fixed', gearCount: customWorkout.gearCount }} variant="inline" />
         <Text style={styles.metaText}>{weightLabel}</Text>
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, frame('reading')]}>
         {session.phase === 'countdown' ? (
           <GlassCard style={styles.card} glow="md">
             <Text style={styles.sectionLabel}>Get Ready</Text>
@@ -199,7 +202,7 @@ export function CustomWorkoutSessionScreen({ route, navigation }: Props) {
         {saveError ? <Text style={styles.saveError}>{saveError}</Text> : null}
       </ScrollView>
 
-      <View style={styles.controls}>
+      <View style={[styles.controls, frame('reading')]}>
         {session.phase !== 'countdown' ? (
           <View style={styles.controlsRow}>
             <View style={styles.controlWrap}>

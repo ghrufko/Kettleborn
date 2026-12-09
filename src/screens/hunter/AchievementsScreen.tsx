@@ -8,6 +8,7 @@ import { ProgressBar } from '../../components/progress';
 import { useAppStore } from '../../store';
 import { MILESTONE_DEFINITIONS, MILESTONE_DISPLAY_ORDER, MilestoneType } from '../../utils/milestones';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<HunterStackParamList, 'Achievements'>;
 
@@ -40,6 +41,8 @@ function formatUnlockDate(iso: string): string {
  * already treated elsewhere in this app.
  */
 export function AchievementsScreen({ navigation }: Props) {
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const achievements = useAppStore((state) => state.achievements);
   const unlockedByType = new Map(achievements.map((a) => [a.milestoneType, a]));
   const unlockedCount = MILESTONE_DISPLAY_ORDER.filter((type) => unlockedByType.has(type)).length;
@@ -49,7 +52,7 @@ export function AchievementsScreen({ navigation }: Props) {
   return (
     <AppBackground style={styles.container}>
       <Header title="Achievements" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, frame('standard')]}>
         <GlassCard style={styles.summaryCard}>
           <Text style={styles.sectionLabel}>Progress</Text>
           <Text style={styles.summaryValue}>

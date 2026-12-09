@@ -13,12 +13,15 @@ import { useStaggeredReveal } from '../../utils/useStaggeredReveal';
 import { triggerHaptic } from '../../utils/haptics';
 import { getAtmosphericColor } from '../../utils/bossPersonality';
 import { colors, fontFamily, fontSize, spacing, glow } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<HuntStackParamList, 'HuntFailed'>;
 
 export function HuntFailedScreen({ route, navigation }: Props) {
   const { monsterId, huntId, workoutId, stoppedAtRound, reason, targetSeconds, elapsedSeconds, roundsCompleted, targetRounds } =
     route.params;
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const monster = contentEngine.getMonster(monsterId);
   const workout = contentEngine.getWorkout(workoutId);
   const huntDefinition = monster?.hunts.find((hunt) => hunt.id === huntId);
@@ -68,7 +71,7 @@ export function HuntFailedScreen({ route, navigation }: Props) {
       atmosphericColor={getAtmosphericColor(monster?.personality, monster?.accentColor)}
     >
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, frame('reading')]}>
         <Animated.View style={[styles.beat, revealStyle(0)]}>
         <View style={styles.badgeWrap}>
           <View style={[styles.badge, glow.md]}>

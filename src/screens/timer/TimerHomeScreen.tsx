@@ -10,6 +10,7 @@ import { TimerPreset } from '../../models';
 import { formatCount } from '../../utils/countFormat';
 import { formatWeightPair } from '../../utils/weight';
 import { colors, fontFamily, fontSize, radii, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<TimerStackParamList, 'TimerHome'>;
 
@@ -25,6 +26,8 @@ type PendingDelete = { kind: 'timer' | 'workout'; id: string; name: string };
  * did nothing in the PWA — and the sections share one row style.
  */
 export function TimerHomeScreen({ navigation }: Props) {
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const userPresets = useAppStore((state) => state.userTimerPresets);
   const deleteTimerPreset = useAppStore((state) => state.deleteTimerPreset);
   const userCustomWorkouts = useAppStore((state) => state.userCustomWorkouts);
@@ -43,7 +46,7 @@ export function TimerHomeScreen({ navigation }: Props) {
   return (
     <AppBackground style={styles.container}>
       <Header title="Timer" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, frame('reading')]}>
         {/* Stopwatch: a live tool needing no setup — one compact entry. */}
         <Pressable
           onPress={() => navigation.navigate('Stopwatch')}

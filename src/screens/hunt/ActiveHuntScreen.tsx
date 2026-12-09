@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Animated, BackHandler, ScrollView, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Animated, BackHandler, ScrollView, Pressable, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { HuntStackParamList } from '../../navigation/types';
 import { Button, GlassCard, AppBackground, ConfirmDialog } from '../../components/core';
@@ -41,6 +41,10 @@ import * as Haptics from 'expo-haptics';
 import { Monster, Workout, ExtraExerciseSet, ExtraExerciseId } from '../../models';
 import { EXTRA_EXERCISE_IDS } from '../../constants/extraExercises';
 import { colors, controls, fontFamily, fontSize, letterSpacing, lineHeight, radii, spacing, glow } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
+import { getActiveHuntDesktopMetrics } from '../../utils/responsiveLayout';
+import { HUNT_SHORTCUT_HINTS, resolveHuntShortcut } from '../../utils/huntKeyboardShortcuts';
+import { isEditableTarget, releaseWebFocus, useWebFullscreen } from '../../utils/webFullscreen';
 
 type Props = NativeStackScreenProps<HuntStackParamList, 'ActiveHunt'>;
 
@@ -76,14 +80,23 @@ function RoundExerciseList({
   compact = false,
   dense = false,
   onExercisePress,
+  displaySize = null,
 }: {
   exercises: Workout['exercises'];
   compact?: boolean;
   /** 8+ rows: one size smaller again, so a long round still fits on one screen. */
   dense?: boolean;
   onExercisePress?: (exercise: Workout['exercises'][number], libraryExerciseId?: string) => void;
+  /** Desktop Support: explicit sizes for the laptop layout; overrides compact/dense. */
+  displaySize?: { name: number; target: number } | null;
 }) {
-  const textSize = dense ? styles.roundExerciseTextDense : compact ? styles.roundExerciseTextCompact : null;
+  const textSize = displaySize
+    ? { fontSize: displaySize.name, lineHeight: Math.round(displaySize.name * 1.25) }
+    : dense ? styles.roundExerciseTextDense : compact ? styles.roundExerciseTextCompact : null;
+  const targetSize = displaySize ? { fontSize: displaySize.target, lineHeight: Math.round(displaySize.name * 1.25) } : null;
+  const indexSize = displaySize
+    ? { fontSize: Math.round(displaySize.name * 0.72), lineHeight: Math.round(displaySize.name * 1.25), width: Math.round(displaySize.name * 1.3) }
+    : null;
   return (
     <View style={[styles.roundExerciseList, (compact || dense) && styles.roundExerciseListCompact]}>
       {exercises.map((exercise, index) => (
@@ -93,7 +106,7 @@ function RoundExerciseList({
           const name = isLongCycle ? rawName.slice(0, -13) : rawName;
           return (
             <View key={`${exercise.id}-${index}`} style={styles.roundExerciseRow}>
-              <Text style={[styles.roundExerciseIndex, (compact || dense) && styles.roundExerciseIndexCompact]}>{index + 1}.</Text>
+              <Text style={[styles.roundExerciseIndex, (compact || dense) && styles.roundExerciseIndexCompact, indexSize]}>{index + 1}.</Text>
               {onExercisePress && exercise.components?.length && name.includes('→') ? (
                 <View style={styles.inlineExerciseComponents}>
                   {exercise.components.map((component, componentIndex) => {
@@ -141,6 +154,7 @@ function RoundExerciseList({
                     styles.roundExerciseTarget,
                     isLongCycle && styles.roundExerciseTargetInline,
                     textSize,
+                    targetSize,
                   ]}
                 >
                   {exerciseTargetLabel(exercise)}
@@ -158,6 +172,18 @@ function RoundExerciseList({
     </View>
   );
 }
+
+// Desktop Support: the work / rest distinction on the laptop layout —
+// a labelled, coloured banner and matching panel border (never colour
+// alone). Existing palette tokens only.
+type HudPhase = 'work' | 'rest' | 'ready' | 'paused' | 'complete';
+const HUD_PHASE_META: Record<HudPhase, { label: string; color: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  work: { label: 'Work', color: colors.ember.base, icon: 'flame' },
+  rest: { label: 'Rest', color: colors.gold, icon: 'hourglass-outline' },
+  ready: { label: 'Get Ready', color: colors.bronze.active, icon: 'time-outline' },
+  paused: { label: 'Paused', color: colors.text.secondary, icon: 'pause' },
+  complete: { label: 'Hunt Complete', color: colors.gold, icon: 'trophy' },
+};
 
 const BONUS_LABELS: Record<string, string> = {
   perfect_execution: 'Perfect Execution',
@@ -894,121 +920,79 @@ function ActiveHuntSession({
     }
   }, [session.isComplete, session.objectivesComplete, defeatBackdropAnim, defeatTextAnim]);
 
-  return (
-    <AppBackground
-      style={styles.container}
-      atmosphericColor={getAtmosphericColor(monster.personality, monster.accentColor)}
-    >
-      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      {showDefeatOverlay ? (
-        // The transient defeat title does not block the finishing controls.
-        <Animated.View pointerEvents="none" style={[styles.defeatOverlay, { opacity: defeatBackdropAnim }]}>
-          <View style={styles.defeatOverlayRule} />
-          <Animated.Text
-            style={[
-              styles.defeatOverlayText,
-              { color: colors.ember.glow, transform: [{ scale: defeatTextAnim }] },
-            ]}
-          >
-            Monster Defeated
-          </Animated.Text>
-          <View style={styles.defeatOverlayRule} />
-        </Animated.View>
-      ) : null}
+  // --- Desktop Support: laptop training display ---------------------------
+  // A landscape window of at least 1024 px (see responsiveLayout.ts) gets
+  // the two-panel layout rendered further below; phones keep the layout
+  // above exactly as it was. Nothing here touches session, battle,
+  // scoring or persistence — the same session actions are only reached
+  // through bigger buttons and a few guarded shortcuts.
+  const responsive = useResponsiveLayout();
+  const isDesktopHud = responsive.isDesktop;
+  const hudMetrics = getActiveHuntDesktopMetrics(responsive.width, responsive.height);
+  const isShortHud = responsive.height < 680;
+  const fullscreen = useWebFullscreen();
+  const isScreenFocused = useIsFocused();
+  const isPaused = session.status === 'paused';
 
-      <ScrollView
-        style={styles.trainingHud}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Boss */}
-        {/* Boss portrait and status. */}
-        <View style={styles.portraitContainer}>
-          <Animated.View
-            style={[
-              styles.portrait,
-              glow.md,
-              { borderColor: personality.accentColor },
-              {
-                transform: [
-                  {
-                    translateX: portraitShakeAnim.interpolate({
-                      inputRange: [-1, 0, 1],
-                      outputRange: [-personality.shakeDistance, 0, personality.shakeDistance],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            {getMonsterPortrait(monster.portraitAsset) ? (
-              <MonsterPortraitImage
-                source={getMonsterPortrait(monster.portraitAsset)!}
-                style={styles.portraitImage}
-              />
-            ) : (
-              <Text style={styles.portraitInitial}>{monster.name.charAt(0)}</Text>
-            )}
-          </Animated.View>
+  // The same calls the visible buttons make. releaseWebFocus() drops the
+  // browser focus a mouse click leaves on the button, so a later Space or
+  // Enter can't repeat the action (a no-op off the web).
+  const runPrimaryAction = () => {
+    if (session.status !== 'active') return;
+    if (session.phase === 'resting') session.continueAfterRest();
+    else if (session.phase === 'round') session.completeRound();
+    else if (session.phase === 'countdown') session.skipCountdown();
+    releaseWebFocus();
+  };
+  const togglePause = () => {
+    if (isPaused) session.resume();
+    else session.pause();
+    releaseWebFocus();
+  };
 
-        </View>
-        <View style={styles.monsterHeader}>
-          <Text style={styles.monsterName} numberOfLines={2}>{monster.name}</Text>
-          {battle.totalDamageDealt > 0 ? (
-            <View style={styles.portraitStatusPill} pointerEvents="none">
-              <Text style={[styles.portraitStatusText, { color: personality.accentColor }]} numberOfLines={1}>
-                {phaseLabel(battle.phaseIndex).toUpperCase()}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.hpBarWrap}>
-          <ProgressBar
-            progress={hpFraction}
-            fillColor={personality.hpBarColor}
-            trackColor={colors.charcoal.raised}
-            height={8}
-            style={styles.hpBar}
-          />
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.hpFlashOverlay, { opacity: hpFlashAnim, backgroundColor: personality.critColor }]}
-          />
-          {hpUrgency !== 'normal' ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.hpUrgentGlow,
-                {
-                  opacity: hpPulseAnim.interpolate({ inputRange: [0.5, 1], outputRange: [0.55, 0] }),
-                  borderColor: hpUrgency === 'critical' ? colors.blood : colors.ember.base,
-                },
-              ]}
-            />
-          ) : null}
-        </View>
-        {/* The phase word ("Wounded"/"Staggering") used to be appended
-            here too ("X / Y HP · Wounded") — now shown once, on the
-            portrait itself, instead of duplicated in this small line
-            right underneath it. */}
-        <Text style={styles.hpValue}>
-          {Math.ceil(battle.currentHP)} / {battle.maxHP} HP
-        </Text>
+  const shortcutHandlerRef = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  shortcutHandlerRef.current = (event: KeyboardEvent) => {
+    // Desktop layout only (where the shortcuts are listed on screen), and
+    // never while another screen (e.g. Exercise Detail) sits on top.
+    if (!isDesktopHud || !isScreenFocused) return;
+    const action = resolveHuntShortcut(
+      {
+        key: event.key,
+        shiftKey: event.shiftKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        repeat: event.repeat,
+      },
+      {
+        phase: session.phase,
+        isPaused,
+        dialogOpen: quitDialogVisible,
+        targetIsEditable: isEditableTarget(event.target),
+        fullscreenSupported: fullscreen.supported,
+      }
+    );
+    if (!action) return;
+    // Handled here only: stop the key reaching a focused button too.
+    event.preventDefault();
+    event.stopPropagation();
+    if (action === 'togglePause') togglePause();
+    else if (action === 'primary') runPrimaryAction();
+    else fullscreen.toggle();
+  };
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
+    const onKeyDown = (event: KeyboardEvent) => shortcutHandlerRef.current(event);
+    // Capture phase, so a handled shortcut never also activates whichever
+    // button happens to have keyboard focus.
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
 
-        {/* Target-to-beat HUD chip: `targetSeconds` is a prop, passed down
-            from ActiveHuntScreen's already-computed lockState.targetSeconds
-            (the exact same getEncounterLockState call HuntOverviewScreen's
-            own "Time to beat" card uses, and the same value already relied
-            on for pass/fail at Finish Hunt above this component) — no new
-            calculation. null whenever that card wouldn't show one either
-            (Encounter 1, or the previous encounter has no result yet), so
-            this simply renders nothing then. Sits directly under HP and
-            above the compact exercise HUD so it never competes with the
-            portrait, fixed-zone round timer, or current exercise for
-            space, and stays in place across exercise/round changes and
-            rest, since it depends on none of that state. */}
-        {isOpenEndedWorkout(workout) ? (
+  // Shared between the phone layout and the desktop layout below: the
+  // target-to-beat chip, the floating combat feedback, and the
+  // post-victory cards. Same JSX as before, only hoisted.
+  const targetChip = isOpenEndedWorkout(workout) ? (
           targetRounds !== null ? (
             <View style={styles.targetChip}>
               <Ionicons name="flag" size={10} color={colors.ember.base} />
@@ -1026,12 +1010,13 @@ function ActiveHuntSession({
               {formatClock(targetSeconds).seconds.toString().padStart(2, '0')}
             </Text>
           </View>
-        ) : null}
+        ) : null;
 
-        {!session.isComplete ? (
+  const feedbackOverlay = !session.isComplete ? (
           <View
             style={[
               styles.feedbackAnchor,
+              isDesktopHud && styles.desktopFeedbackAnchor,
               (session.phase === 'resting' || session.phase === 'transition') && styles.feedbackAnchorHidden,
             ]}
             pointerEvents="none"
@@ -1130,9 +1115,9 @@ function ActiveHuntSession({
               </Animated.Text>
             ) : null}
           </View>
-        ) : null}
+        ) : null;
 
-        {session.phase === 'complete' && !session.objectivesComplete ? null : session.phase === 'complete' ? (
+  const completeCards = (
           <>
           <GlassCard style={styles.completeCard} glow="lg">
             <Text style={styles.completeTitle}>Workout Complete</Text>
@@ -1258,6 +1243,490 @@ function ActiveHuntSession({
             <Button label="+ Add Set" variant="secondary" onPress={addExtraSet} style={styles.extraAddButton} />
           </GlassCard>
           </>
+  );
+
+  if (isDesktopHud) {
+    const hudPhase: HudPhase =
+      session.phase === 'complete'
+        ? 'complete'
+        : isPaused
+          ? 'paused'
+          : session.phase === 'resting'
+            ? 'rest'
+            : session.phase === 'round'
+              ? 'work'
+              : 'ready';
+    const phaseMeta = HUD_PHASE_META[hudPhase];
+    const openEnded = isOpenEndedWorkout(workout);
+    const roundCounter = openEnded
+      ? `${stepLabel} ${session.currentRound}`
+      : `${stepLabel} ${session.currentRound} / ${session.totalRounds}`;
+    const totalLabel = `${elapsedClock.minutes}:${elapsedClock.seconds.toString().padStart(2, '0')}`;
+    // Movement names size to the room the sequence panel actually has:
+    // as large as fits the round's rows (plus group headings) without
+    // scrolling, capped so a two-movement round doesn't become a poster,
+    // floored so a long chain stays readable (it scrolls inside the panel).
+    const groupCount = currentRoundStructure.length;
+    const listHeight = responsive.height - (session.phase === 'round' ? 340 : 250);
+    const fittedName = Math.floor(listHeight / (Math.max(1, currentRoundExerciseCount) + groupCount * 1.6) / 1.4);
+    const nameSize = Math.max(18, Math.min(Math.round(hudMetrics.movementNameSize * 1.5), fittedName));
+    const upNextSize = { fontSize: Math.max(fontSize.lg, Math.round(hudMetrics.movementNameSize * 0.75)) };
+    const sequenceSize = {
+      name: nameSize,
+      target: Math.round(nameSize * (hudMetrics.movementTargetSize / hudMetrics.movementNameSize)),
+    };
+    const isRecovery = session.phase === 'resting' || session.phase === 'transition';
+    const sectionTitle = workout.sections?.[session.currentRound - 1]?.label ?? `${stepLabel} ${session.currentRound}`;
+    const panelEyebrow =
+      session.phase === 'countdown'
+        ? `First ${stepLabel.toLowerCase()}`
+        : isRecovery
+          ? `Next ${stepLabel.toLowerCase()}`
+          : `Current ${stepLabel.toLowerCase()}`;
+
+    // "What comes next" while working: the following round (or the final-
+    // round note). Read from the same workout data the rest screen
+    // already previews — nothing new is computed about the workout.
+    const isFinalRound = !openEnded && session.currentRound >= session.totalRounds;
+    const nextRoundNumber = session.currentRound + 1;
+    const nextRoundExercises = isFinalRound ? [] : getWorkoutRoundExercises(workout, nextRoundNumber);
+    const sequenceSignature = (list: Workout['exercises']) =>
+      list.map((exercise) => `${sequenceMovementName(exercise)}|${exerciseTargetLabel(exercise)}`).join(';');
+    const nextIsSameSequence = !isFinalRound && sequenceSignature(nextRoundExercises) === sequenceSignature(currentRoundExercises);
+    const nextRoundTitle = workout.sections?.[nextRoundNumber - 1]?.label ?? `${stepLabel} ${nextRoundNumber}`;
+    const restLabel = plannedRestSeconds > 0
+      ? `Rest ${formatClock(plannedRestSeconds).minutes}:${formatClock(plannedRestSeconds).seconds.toString().padStart(2, '0')}  →  `
+      : '';
+    const nextSummary = nextRoundExercises
+      .map((exercise) => {
+        const target = exerciseTargetLabel(exercise);
+        return target ? `${sequenceMovementName(exercise)} ${target}` : sequenceMovementName(exercise);
+      })
+      .join('  ·  ');
+
+    const timer =
+      session.phase === 'complete'
+        ? { label: 'Total time', minutes: elapsedClock.minutes, seconds: elapsedClock.seconds }
+        : session.phase === 'countdown'
+          ? { label: 'Starting in', minutes: 0, seconds: session.countdownRemaining }
+          : session.isResting
+            ? { label: isRungWorkout ? 'Resting' : 'Rest remaining', minutes: restDisplayClock.minutes, seconds: restDisplayClock.seconds }
+            : session.phase === 'transition'
+              ? { label: `${stepLabel} ${session.currentRound} starts in`, minutes: transitionClock.minutes, seconds: transitionClock.seconds }
+              : workout.emomSeconds
+                ? { label: 'Window remaining', minutes: emomClock.minutes, seconds: emomClock.seconds }
+                : { label: `${stepLabel} time`, minutes: roundClock.minutes, seconds: roundClock.seconds };
+
+    const primaryButton =
+      session.phase === 'complete' ? (
+        <Button
+          label={isSaving ? 'Saving…' : 'Finish Hunt'}
+          onPress={() =>
+            onFinish(
+              session.elapsedSeconds,
+              { totalDamageDealt: battle.totalDamageDealt, criticalHits: battle.criticalHitCount },
+              capturesRoundLaps ? session.laps : undefined,
+              extraSets.length > 0 ? extraSets : undefined
+            )
+          }
+          disabled={isSaving}
+          style={[styles.desktopPrimaryButton, { minHeight: hudMetrics.primaryButtonHeight }]}
+          labelStyle={styles.desktopPrimaryLabel}
+        />
+      ) : session.phase === 'countdown' ? (
+        <Button
+          label="Skip countdown"
+          variant="secondary"
+          onPress={() => {
+            session.skipCountdown();
+            releaseWebFocus();
+          }}
+          style={[styles.desktopPrimaryButton, { minHeight: hudMetrics.primaryButtonHeight }]}
+          labelStyle={styles.desktopPrimaryLabel}
+        />
+      ) : session.phase === 'transition' ? (
+        <Button
+          label={`Starting in ${session.transitionRemainingSeconds}`}
+          onPress={session.continueAfterRest}
+          disabled
+          style={[styles.desktopPrimaryButton, { minHeight: hudMetrics.primaryButtonHeight }]}
+          labelStyle={styles.desktopPrimaryLabel}
+        />
+      ) : (
+        <Button
+          label={session.isResting ? 'Continue' : workout.sequenceType === 'chain' ? 'Complete Chain' : 'Round Complete'}
+          onPress={runPrimaryAction}
+          disabled={session.status !== 'active'}
+          style={[styles.desktopPrimaryButton, { minHeight: hudMetrics.primaryButtonHeight }]}
+          labelStyle={styles.desktopPrimaryLabel}
+        />
+      );
+
+    const sequenceList = (exercises: Workout['exercises'], structure: typeof currentRoundStructure) =>
+      structure.length > 0 ? (
+        <WorkoutStructure
+          groups={structure}
+          endNote={sequenceEndNote(workout)}
+          hud
+          displaySize={sequenceSize}
+          onExercisePress={onExercisePress}
+        />
+      ) : (
+        <RoundExerciseList exercises={exercises} displaySize={sequenceSize} onExercisePress={onExercisePress} />
+      );
+
+    return (
+      <AppBackground style={styles.container} atmosphericColor={getAtmosphericColor(monster.personality, monster.accentColor)}>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+          {showDefeatOverlay ? (
+            <Animated.View pointerEvents="none" style={[styles.defeatOverlay, { opacity: defeatBackdropAnim }]}>
+              <View style={styles.defeatOverlayRule} />
+              <Animated.Text style={[styles.defeatOverlayText, { color: colors.ember.glow, transform: [{ scale: defeatTextAnim }] }]}>
+                Monster Defeated
+              </Animated.Text>
+              <View style={styles.defeatOverlayRule} />
+            </Animated.View>
+          ) : null}
+
+          <View style={[styles.desktopRoot, responsive.frame('hud')]}>
+            {/* Boss strip: the hunt's identity and HP in one slim row, so the
+                height goes to the sequence and the timer. */}
+            <View style={styles.desktopBossStrip}>
+              <Animated.View
+                style={[
+                  styles.desktopPortrait,
+                  { borderColor: personality.accentColor },
+                  {
+                    transform: [
+                      {
+                        translateX: portraitShakeAnim.interpolate({
+                          inputRange: [-1, 0, 1],
+                          outputRange: [-personality.shakeDistance, 0, personality.shakeDistance],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                {getMonsterPortrait(monster.portraitAsset) ? (
+                  <MonsterPortraitImage source={getMonsterPortrait(monster.portraitAsset)!} style={styles.portraitImage} />
+                ) : (
+                  <Text style={styles.desktopPortraitInitial}>{monster.name.charAt(0)}</Text>
+                )}
+              </Animated.View>
+              <View style={styles.desktopBossIdentity}>
+                <Text style={styles.desktopMonsterName} numberOfLines={1}>{monster.name}</Text>
+                <Text style={[styles.desktopBossPhase, { color: personality.accentColor }]} numberOfLines={1}>
+                  {battle.totalDamageDealt > 0 ? phaseLabel(battle.phaseIndex).toUpperCase() : 'THE HUNT BEGINS'}
+                </Text>
+              </View>
+              <View style={styles.desktopHpColumn}>
+                <View style={styles.hpBarWrap}>
+                  <ProgressBar progress={hpFraction} fillColor={personality.hpBarColor} trackColor={colors.charcoal.raised} height={10} style={styles.hpBar} />
+                  <Animated.View pointerEvents="none" style={[styles.hpFlashOverlay, { opacity: hpFlashAnim, backgroundColor: personality.critColor }]} />
+                  {hpUrgency !== 'normal' ? (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={[
+                        styles.hpUrgentGlow,
+                        {
+                          opacity: hpPulseAnim.interpolate({ inputRange: [0.5, 1], outputRange: [0.55, 0] }),
+                          borderColor: hpUrgency === 'critical' ? colors.blood : colors.ember.base,
+                        },
+                      ]}
+                    />
+                  ) : null}
+                </View>
+                <Text style={styles.desktopHpValue}>
+                  {Math.ceil(battle.currentHP)} / {battle.maxHP} HP
+                </Text>
+              </View>
+              {targetChip}
+              {fullscreen.supported ? (
+                <Pressable
+                  onPress={() => {
+                    fullscreen.toggle();
+                    releaseWebFocus();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'}
+                  style={(state) => [styles.desktopFullscreenButton, (state as { hovered?: boolean }).hovered && styles.desktopFullscreenButtonHovered]}
+                >
+                  <Ionicons name={fullscreen.active ? 'contract-outline' : 'expand-outline'} size={18} color={colors.bronze.active} />
+                  <Text style={styles.desktopFullscreenText}>{fullscreen.active ? 'Exit fullscreen' : 'Fullscreen'}</Text>
+                </Pressable>
+              ) : null}
+              {feedbackOverlay}
+            </View>
+
+            <View style={styles.desktopColumns}>
+              {/* Left: what to do — the round's movements and reps, then what follows. */}
+              <GlassCard style={styles.desktopSequencePanel} glow="md">
+                {session.phase === 'complete' ? (
+                  <ScrollView style={styles.desktopScroll} contentContainerStyle={styles.desktopCompleteContent}>
+                    {completeCards}
+                  </ScrollView>
+                ) : (
+                  <>
+                    <View style={styles.desktopPanelHeader}>
+                      <Text style={styles.desktopEyebrow}>{panelEyebrow}</Text>
+                      <Text style={[styles.desktopSectionTitle, sectionTitle.length > 24 && styles.desktopSectionTitleLong]} numberOfLines={2}>
+                        {sectionTitle}
+                      </Text>
+                    </View>
+                    <ScrollView style={styles.desktopScroll} contentContainerStyle={styles.desktopSequenceContent} showsVerticalScrollIndicator>
+                      {sequenceList(currentRoundExercises, currentRoundStructure)}
+                    </ScrollView>
+                    {session.phase === 'round' ? (
+                      <View style={styles.desktopUpNext}>
+                        <Text style={styles.desktopEyebrow}>Up next</Text>
+                        {isFinalRound ? (
+                          <Text style={styles.desktopUpNextTitle}>Final {stepLabel.toLowerCase()} — complete it to finish the hunt</Text>
+                        ) : (
+                          <>
+                            <Text style={styles.desktopUpNextTitle} numberOfLines={1}>
+                              {restLabel}{nextRoundTitle}
+                            </Text>
+                            <Text style={[styles.desktopUpNextBody, upNextSize, { lineHeight: Math.round(upNextSize.fontSize * 1.3) }]} numberOfLines={2}>
+                              {nextIsSameSequence ? 'Same sequence' : nextSummary}
+                            </Text>
+                          </>
+                        )}
+                      </View>
+                    ) : null}
+                  </>
+                )}
+              </GlassCard>
+
+              {/* Right: state and time, read at a glance — then the controls. */}
+              <GlassCard style={[styles.desktopStatusPanel, { borderColor: `${phaseMeta.color}66` }]}>
+                <ScrollView style={styles.desktopScroll} contentContainerStyle={styles.desktopStatusContent}>
+                  <View style={[styles.desktopPhaseBanner, { borderColor: phaseMeta.color, backgroundColor: `${phaseMeta.color}1F` }]}>
+                    <Ionicons name={phaseMeta.icon} size={22} color={phaseMeta.color} />
+                    <Text style={[styles.desktopPhaseText, { color: phaseMeta.color }]}>{phaseMeta.label}</Text>
+                  </View>
+
+                  <TimerWidget
+                    label={timer.label}
+                    minutes={timer.minutes}
+                    seconds={timer.seconds}
+                    isRunning={session.status === 'active' && session.phase !== 'complete'}
+                    hero
+                    digitSize={hudMetrics.timerDigitSize}
+                    accentColor={`${phaseMeta.color}88`}
+                  />
+
+                  <View style={styles.desktopMetaRow}>
+                    <Text style={styles.desktopRoundCounter}>{roundCounter}</Text>
+                    <Text style={styles.desktopTotal}>Total {totalLabel}</Text>
+                  </View>
+
+                  {session.phase === 'countdown' ? (
+                    <View style={styles.desktopEquipment}>
+                      <EquipmentIcon rule={{ kind: 'fixed', gearCount }} variant="inline" />
+                    </View>
+                  ) : null}
+
+                  {isRecovery ? (
+                    <View style={styles.desktopRecoveryNotes}>
+                      {!isShortHud ? (
+                        <Text style={[styles.restFlavor, styles.desktopRestFlavor]}>
+                          {session.phase === 'resting'
+                            ? restFlavorFor(workout.id + '-' + session.currentRound)
+                            : 'Return to the bells and get into position.'}
+                        </Text>
+                      ) : null}
+                      {roundStats.previousRoundSeconds !== null ? (
+                        <Text style={styles.desktopNote}>
+                          Previous {stepLabel.toLowerCase()}: {formatClock(roundStats.previousRoundSeconds).minutes}:
+                          {formatClock(roundStats.previousRoundSeconds).seconds.toString().padStart(2, '0')}
+                        </Text>
+                      ) : null}
+                      {roundStats.averageRestSeconds !== null ? (
+                        <Text style={styles.desktopNote}>
+                          Recovery so far: {formatClock(roundStats.totalRestSeconds).minutes}:
+                          {formatClock(roundStats.totalRestSeconds).seconds.toString().padStart(2, '0')} total · avg{' '}
+                          {formatClock(roundStats.averageRestSeconds).minutes}:
+                          {formatClock(roundStats.averageRestSeconds).seconds.toString().padStart(2, '0')}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  <View style={styles.desktopSpacer} />
+
+                  {primaryButton}
+                  {session.phase === 'complete' && saveError ? <Text style={styles.saveErrorText}>{saveError}</Text> : null}
+                  {session.phase !== 'complete' ? (
+                    <View style={styles.desktopSecondaryRow}>
+                      <View style={styles.actionButtonWrap}>
+                        <Button
+                          label={isPaused ? 'Resume' : 'Pause'}
+                          variant={isPaused ? 'primary' : 'secondary'}
+                          onPress={togglePause}
+                          style={[styles.actionButton, { minHeight: hudMetrics.secondaryButtonHeight }]}
+                        />
+                      </View>
+                      <View style={styles.actionButtonWrap}>
+                        <Button
+                          label="Quit"
+                          variant="destructive"
+                          onPress={() => {
+                            releaseWebFocus();
+                            requestQuit(session.currentRound);
+                          }}
+                          style={[styles.actionButton, { minHeight: hudMetrics.secondaryButtonHeight }]}
+                        />
+                      </View>
+                    </View>
+                  ) : null}
+                  {session.phase !== 'complete' && responsive.isWeb && !isShortHud ? (
+                    <View style={styles.desktopShortcuts}>
+                      {HUNT_SHORTCUT_HINTS.filter((hint) => !hint.requiresFullscreen || fullscreen.supported).map((hint) => (
+                        <Text key={hint.keys} style={styles.desktopShortcutText}>
+                          <Text style={styles.desktopShortcutKey}>{hint.keys}</Text> {hint.label}
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null}
+                </ScrollView>
+              </GlassCard>
+            </View>
+          </View>
+        </SafeAreaView>
+        <ConfirmDialog
+          visible={quitDialogVisible}
+          title="Abandon Hunt?"
+          message="The boss will be marked as undefeated. No experience will be awarded, and this attempt will not be saved."
+          cancelLabel="Continue"
+          confirmLabel="Abandon"
+          onCancel={() => setQuitDialogVisible(false)}
+          onConfirm={confirmQuit}
+        />
+      </AppBackground>
+    );
+  }
+
+  return (
+    <AppBackground
+      style={styles.container}
+      atmosphericColor={getAtmosphericColor(monster.personality, monster.accentColor)}
+    >
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      {showDefeatOverlay ? (
+        // The transient defeat title does not block the finishing controls.
+        <Animated.View pointerEvents="none" style={[styles.defeatOverlay, { opacity: defeatBackdropAnim }]}>
+          <View style={styles.defeatOverlayRule} />
+          <Animated.Text
+            style={[
+              styles.defeatOverlayText,
+              { color: colors.ember.glow, transform: [{ scale: defeatTextAnim }] },
+            ]}
+          >
+            Monster Defeated
+          </Animated.Text>
+          <View style={styles.defeatOverlayRule} />
+        </Animated.View>
+      ) : null}
+
+      <ScrollView
+        style={styles.trainingHud}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Boss */}
+        {/* Boss portrait and status. */}
+        <View style={styles.portraitContainer}>
+          <Animated.View
+            style={[
+              styles.portrait,
+              glow.md,
+              { borderColor: personality.accentColor },
+              {
+                transform: [
+                  {
+                    translateX: portraitShakeAnim.interpolate({
+                      inputRange: [-1, 0, 1],
+                      outputRange: [-personality.shakeDistance, 0, personality.shakeDistance],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            {getMonsterPortrait(monster.portraitAsset) ? (
+              <MonsterPortraitImage
+                source={getMonsterPortrait(monster.portraitAsset)!}
+                style={styles.portraitImage}
+              />
+            ) : (
+              <Text style={styles.portraitInitial}>{monster.name.charAt(0)}</Text>
+            )}
+          </Animated.View>
+
+        </View>
+        <View style={styles.monsterHeader}>
+          <Text style={styles.monsterName} numberOfLines={2}>{monster.name}</Text>
+          {battle.totalDamageDealt > 0 ? (
+            <View style={styles.portraitStatusPill} pointerEvents="none">
+              <Text style={[styles.portraitStatusText, { color: personality.accentColor }]} numberOfLines={1}>
+                {phaseLabel(battle.phaseIndex).toUpperCase()}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.hpBarWrap}>
+          <ProgressBar
+            progress={hpFraction}
+            fillColor={personality.hpBarColor}
+            trackColor={colors.charcoal.raised}
+            height={8}
+            style={styles.hpBar}
+          />
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.hpFlashOverlay, { opacity: hpFlashAnim, backgroundColor: personality.critColor }]}
+          />
+          {hpUrgency !== 'normal' ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.hpUrgentGlow,
+                {
+                  opacity: hpPulseAnim.interpolate({ inputRange: [0.5, 1], outputRange: [0.55, 0] }),
+                  borderColor: hpUrgency === 'critical' ? colors.blood : colors.ember.base,
+                },
+              ]}
+            />
+          ) : null}
+        </View>
+        {/* The phase word ("Wounded"/"Staggering") used to be appended
+            here too ("X / Y HP · Wounded") — now shown once, on the
+            portrait itself, instead of duplicated in this small line
+            right underneath it. */}
+        <Text style={styles.hpValue}>
+          {Math.ceil(battle.currentHP)} / {battle.maxHP} HP
+        </Text>
+
+        {/* Target-to-beat HUD chip: `targetSeconds` is a prop, passed down
+            from ActiveHuntScreen's already-computed lockState.targetSeconds
+            (the exact same getEncounterLockState call HuntOverviewScreen's
+            own "Time to beat" card uses, and the same value already relied
+            on for pass/fail at Finish Hunt above this component) — no new
+            calculation. null whenever that card wouldn't show one either
+            (Encounter 1, or the previous encounter has no result yet), so
+            this simply renders nothing then. Sits directly under HP and
+            above the compact exercise HUD so it never competes with the
+            portrait, fixed-zone round timer, or current exercise for
+            space, and stays in place across exercise/round changes and
+            rest, since it depends on none of that state. */}
+        {targetChip}
+
+        {feedbackOverlay}
+
+        {session.phase === 'complete' && !session.objectivesComplete ? null : session.phase === 'complete' ? (
+          completeCards
         ) : session.phase === 'countdown' ? (
           <GlassCard style={styles.exerciseCard} glow="md">
             <Text style={styles.sectionLabel}>Get Ready</Text>
@@ -2214,5 +2683,252 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.ember.base,
     textAlign: 'center',
+  },
+  // --- Desktop Support: laptop training display -------------------------
+  desktopRoot: {
+    flex: 1,
+    minHeight: 0,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  desktopBossStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 60,
+    zIndex: 5,
+  },
+  desktopPortrait: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 2,
+    backgroundColor: colors.void.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  desktopPortraitInitial: {
+    fontFamily: fontFamily.displayBold,
+    fontSize: 24,
+    color: colors.text.secondary,
+  },
+  desktopBossIdentity: {
+    width: 240,
+    flexShrink: 1,
+  },
+  desktopMonsterName: {
+    fontFamily: fontFamily.displayBold,
+    fontSize: fontSize.lg,
+    color: colors.text.primary,
+    textTransform: 'uppercase',
+    letterSpacing: 2,
+  },
+  desktopBossPhase: {
+    fontFamily: fontFamily.monoBold,
+    fontSize: fontSize.xs,
+    letterSpacing: 1.5,
+    marginTop: 2,
+  },
+  desktopHpColumn: {
+    flex: 1,
+    minWidth: 160,
+    gap: 4,
+  },
+  desktopHpValue: {
+    fontFamily: fontFamily.monoRegular,
+    fontSize: fontSize.sm,
+    color: colors.text.secondary,
+    textAlign: 'right',
+  },
+  desktopFullscreenButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border.hairlineStrong,
+    backgroundColor: colors.void.surface,
+  },
+  desktopFullscreenButtonHovered: {
+    borderColor: colors.bronze.base,
+    backgroundColor: colors.charcoal.base,
+  },
+  desktopFullscreenText: {
+    fontFamily: fontFamily.monoBold,
+    fontSize: fontSize.xs,
+    color: colors.bronze.active,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  // Combat pop-ups float over the strip's centre on desktop.
+  desktopFeedbackAnchor: {
+    top: 0,
+  },
+  desktopColumns: {
+    flex: 1,
+    minHeight: 0,
+    flexDirection: 'row',
+    gap: spacing.lg,
+  },
+  desktopSequencePanel: {
+    flex: 1.35,
+    minWidth: 0,
+    padding: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  desktopStatusPanel: {
+    flex: 1,
+    minWidth: 380,
+    maxWidth: 560,
+    padding: 0,
+    borderWidth: 2,
+  },
+  desktopScroll: {
+    flex: 1,
+    minHeight: 0,
+  },
+  desktopStatusContent: {
+    flexGrow: 1,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  desktopSequenceContent: {
+    paddingBottom: spacing.sm,
+  },
+  desktopCompleteContent: {
+    gap: spacing.sm,
+  },
+  desktopPanelHeader: {
+    paddingBottom: spacing.sm,
+    marginBottom: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.hairline,
+  },
+  desktopEyebrow: {
+    fontFamily: fontFamily.monoBold,
+    fontSize: fontSize.xs,
+    color: colors.text.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 2,
+  },
+  desktopSectionTitle: {
+    marginTop: 2,
+    fontFamily: fontFamily.displayBold,
+    fontSize: fontSize.xl,
+    lineHeight: lineHeight.xl,
+    color: colors.text.primary,
+    textTransform: 'uppercase',
+    letterSpacing: 1.5,
+  },
+  desktopSectionTitleLong: {
+    fontSize: fontSize.lg,
+    lineHeight: lineHeight.lg,
+  },
+  desktopUpNext: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border.hairlineStrong,
+    gap: 2,
+  },
+  desktopUpNextTitle: {
+    fontFamily: fontFamily.displayBold,
+    fontSize: fontSize.base,
+    lineHeight: lineHeight.base,
+    color: colors.bronze.active,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  desktopUpNextBody: {
+    fontFamily: fontFamily.bodySemiBold,
+    fontSize: fontSize.lg,
+    lineHeight: lineHeight.lg,
+    color: colors.text.secondary,
+  },
+  desktopPhaseBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    minHeight: 48,
+    borderRadius: radii.md,
+    borderWidth: 1,
+  },
+  desktopPhaseText: {
+    fontFamily: fontFamily.displayBold,
+    fontSize: fontSize.lg,
+    textTransform: 'uppercase',
+    letterSpacing: 4,
+  },
+  desktopMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    columnGap: spacing.sm,
+  },
+  desktopRoundCounter: {
+    fontFamily: fontFamily.monoBold,
+    fontSize: fontSize.xl,
+    color: colors.text.primary,
+  },
+  desktopTotal: {
+    fontFamily: fontFamily.monoRegular,
+    fontSize: fontSize.lg,
+    color: colors.bronze.active,
+  },
+  desktopEquipment: {
+    alignItems: 'center',
+  },
+  desktopRecoveryNotes: {
+    gap: 2,
+  },
+  desktopRestFlavor: {
+    fontSize: fontSize.lg,
+    marginTop: 0,
+    marginBottom: spacing.xxs,
+  },
+  desktopNote: {
+    fontFamily: fontFamily.bodyRegular,
+    fontSize: fontSize.lg,
+    color: colors.text.secondary,
+    textAlign: 'center',
+  },
+  desktopSpacer: {
+    flexGrow: 1,
+    minHeight: spacing.xs,
+  },
+  desktopPrimaryButton: {
+    width: '100%',
+  },
+  desktopPrimaryLabel: {
+    fontSize: fontSize.lg,
+    letterSpacing: 2,
+  },
+  desktopSecondaryRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  desktopShortcuts: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: spacing.md,
+    rowGap: 2,
+    marginTop: 2,
+  },
+  desktopShortcutText: {
+    fontFamily: fontFamily.monoRegular,
+    fontSize: fontSize.xs,
+    color: colors.text.muted,
+  },
+  desktopShortcutKey: {
+    fontFamily: fontFamily.monoBold,
+    color: colors.text.secondary,
   },
 });

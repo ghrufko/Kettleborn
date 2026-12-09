@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, View, Text, StyleSheet, ScrollView, Image, Pressable, useWindowDimensions } from 'react-native';
+import { Animated, View, Text, StyleSheet, ScrollView, Image, Pressable } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +16,7 @@ import { getCombatPersonality } from '../../utils/bossPersonality';
 import { flavorTextFor } from '../../utils/flavorText';
 import { useAppStore } from '../../store';
 import { colors, fontFamily, fontSize, spacing, glow } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<HuntStackParamList, 'WorldMap'>;
 
@@ -91,8 +92,10 @@ export function WorldMapScreen({ route, navigation }: Props) {
   const accentColor = campaign ? TERRITORY_ACCENT[campaign.id] ?? colors.steel : colors.steel;
   const heroSource = campaign ? getTerritoryArt(campaign.heroImageAsset) : undefined;
 
-  const { width: windowWidth } = useWindowDimensions();
+  const responsive = useResponsiveLayout();
+  const windowWidth = responsive.width;
   const [pageIndex, setPageIndex] = useState(0);
+  const pagerRef = useRef<ScrollView>(null);
   const [pagerWidth, setPagerWidth] = useState(0);
   const pageWidth = pagerWidth || windowWidth;
 
@@ -134,6 +137,16 @@ export function WorldMapScreen({ route, navigation }: Props) {
     setPageIndex(Math.max(0, Math.min(nextIndex, bossPages.length - 1)));
   };
 
+  // Desktop Support: a mouse can't swipe the pager, so wide windows get
+  // previous/next buttons and clickable dots that scroll it to a page.
+  // Same pages, same order — swiping (touch, trackpad) still works.
+  const showPagerControls = responsive.isWide && bossPages.length > 1;
+  const goToPage = (index: number) => {
+    const target = Math.max(0, Math.min(index, bossPages.length - 1));
+    pagerRef.current?.scrollTo({ x: target * pageWidth, animated: true });
+    setPageIndex(target);
+  };
+
   return (
     <AppBackground style={styles.container}>
       <Header
@@ -151,7 +164,7 @@ export function WorldMapScreen({ route, navigation }: Props) {
       <View style={[styles.hero, { backgroundColor: `${accentColor}22` }]}>
         {heroSource ? <Image source={heroSource} style={styles.heroImage} resizeMode="cover" /> : null}
         <View style={styles.heroScrim} />
-        <View style={styles.heroTextWrap}>
+        <View style={[styles.heroTextWrap, responsive.frame('standard')]}>
           <Text style={styles.territoryName}>{campaign?.name ?? 'Territory'}</Text>
           {campaign && campaign.id !== 'main-campaign' ? (
             <Text style={styles.tagline}>{campaign.tagline}</Text>
@@ -159,7 +172,7 @@ export function WorldMapScreen({ route, navigation }: Props) {
         </View>
       </View>
 
-      <View style={styles.tabBar}>
+      <View style={[styles.tabBar, responsive.frame('standard')]}>
         {(
           [
             ['hunts', 'Hunts'],
@@ -179,7 +192,7 @@ export function WorldMapScreen({ route, navigation }: Props) {
       </View>
 
       {tab === 'hunts' ? (
-        <View style={styles.huntsTab}>
+        <View style={[styles.huntsTab, responsive.frame('standard')]}>
           {campaignComplete ? (
             <View style={styles.huntsTabHeader}>
               <GlassCard style={[styles.completeBanner, glow.md]}>
@@ -204,7 +217,9 @@ export function WorldMapScreen({ route, navigation }: Props) {
               {/* Plain horizontal ScrollView with pagingEnabled — one boss
                   fills the screen per page, no extra pager/carousel
                   dependency needed for 7-8 items. */}
+              <View style={styles.pagerFrame}>
               <ScrollView
+                ref={pagerRef}
                 horizontal
                 pagingEnabled
                 showsHorizontalScrollIndicator={false}
@@ -229,6 +244,21 @@ export function WorldMapScreen({ route, navigation }: Props) {
                   />
                 ))}
               </ScrollView>
+              {showPagerControls ? (
+                <>
+                  <PagerArrow
+                    direction="previous"
+                    disabled={pageIndex === 0}
+                    onPress={() => goToPage(pageIndex - 1)}
+                  />
+                  <PagerArrow
+                    direction="next"
+                    disabled={pageIndex === bossPages.length - 1}
+                    onPress={() => goToPage(pageIndex + 1)}
+                  />
+                </>
+              ) : null}
+              </View>
 
               {bossPages.length > 1 ? (
                 <View
@@ -237,7 +267,8 @@ export function WorldMapScreen({ route, navigation }: Props) {
                   accessibilityRole="progressbar"
                   accessibilityValue={{ min: 1, max: bossPages.length, now: pageIndex + 1 }}
                 >
-                  {bossPages.map((entry, index) => (
+                  {bossPages.map((entry, index) => {
+                    const dot = (
                     <Animated.View
                       key={entry.monster.id}
                       style={[
@@ -252,7 +283,19 @@ export function WorldMapScreen({ route, navigation }: Props) {
                         },
                       ]}
                     />
-                  ))}
+                    );
+                    return showPagerControls ? (
+                      <Pressable
+                        key={entry.monster.id}
+                        onPress={() => goToPage(index)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Show monster ${index + 1} of ${bossPages.length}`}
+                        style={styles.dotHitArea}
+                      >
+                        {dot}
+                      </Pressable>
+                    ) : dot;
+                  })}
                 </View>
               ) : null}
             </>
@@ -261,7 +304,7 @@ export function WorldMapScreen({ route, navigation }: Props) {
       ) : null}
 
       {tab === 'lore' ? (
-        <ScrollView contentContainerStyle={styles.list}>
+        <ScrollView contentContainerStyle={[styles.list, responsive.frame('reading')]}>
           {campaign?.introText && campaign.id !== 'main-campaign' ? (
             <Text style={styles.campaignIntro}>{campaign.introText}</Text>
           ) : null}
@@ -288,7 +331,7 @@ export function WorldMapScreen({ route, navigation }: Props) {
       ) : null}
 
       {tab === 'trophies' ? (
-        <ScrollView contentContainerStyle={styles.list}>
+        <ScrollView contentContainerStyle={[styles.list, responsive.frame('reading')]}>
           {/*
             No separate Trophy/Arsenal data model exists in the project
             (Forge is equipment management, not trophies — see completion
@@ -332,6 +375,27 @@ export function WorldMapScreen({ route, navigation }: Props) {
 }
 
 const HERO_HEIGHT = 130;
+
+/** Desktop Support: previous/next control over the boss pager (wide windows only). */
+function PagerArrow({ direction, disabled, onPress }: { direction: 'previous' | 'next'; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={direction === 'previous' ? 'Previous monster' : 'Next monster'}
+      accessibilityState={{ disabled }}
+      style={(state) => [
+        styles.pagerArrow,
+        direction === 'previous' ? styles.pagerArrowLeft : styles.pagerArrowRight,
+        (state as { hovered?: boolean }).hovered && !disabled && styles.pagerArrowHovered,
+        disabled && styles.pagerArrowDisabled,
+      ]}
+    >
+      <Ionicons name={direction === 'previous' ? 'chevron-back' : 'chevron-forward'} size={28} color={colors.text.primary} />
+    </Pressable>
+  );
+}
 
 /**
  * One full-screen page of the Hunts-tab boss pager. Same underlying data
@@ -619,6 +683,41 @@ const styles = StyleSheet.create({
   },
   pager: {
     flex: 1,
+  },
+  pagerFrame: {
+    flex: 1,
+  },
+  pagerArrow: {
+    position: 'absolute',
+    top: '40%',
+    width: 52,
+    height: 52,
+    marginTop: -26,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(10, 9, 8, 0.72)',
+    borderWidth: 1,
+    borderColor: colors.border.hairlineStrong,
+  },
+  pagerArrowLeft: {
+    left: spacing.md,
+  },
+  pagerArrowRight: {
+    right: spacing.md,
+  },
+  pagerArrowHovered: {
+    borderColor: colors.bronze.base,
+    backgroundColor: 'rgba(28, 25, 23, 0.92)',
+  },
+  pagerArrowDisabled: {
+    opacity: 0.3,
+  },
+  dotHitArea: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   heroPage: {
     flex: 1,

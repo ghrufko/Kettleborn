@@ -30,6 +30,7 @@ import { encounterWindowSeconds, hasRestBetweenRounds, withEncounterWindow } fro
 import { convertKgToDisplay, formatWeightPair } from '../../utils/weight';
 import { useAppStore } from '../../store';
 import { colors, fontFamily, fontSize, lineHeight, spacing, glow } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -186,6 +187,7 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
   const [bestiaryStats, setBestiaryStats] = useState<BestiaryStats | null>(null);
   const [completedHuntIds, setCompletedHuntIds] = useState<Set<string>>(new Set());
   const [monsterResults, setMonsterResults] = useState<WorkoutResult[]>([]);
+  const { isDesktop, frame } = useResponsiveLayout();
 
   useEffect(() => {
     if (!monster) {
@@ -329,10 +331,10 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
     }
   };
 
-  return (
-    <AppBackground style={styles.container}>
-      <Header title={monster.name} onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+  // Desktop Support: the screen's sections as named pieces, so a desktop
+  // window can arrange them in two columns while phones keep this order.
+  const identitySection = (
+    <>
         <View style={[styles.portrait, glow.lg, { borderColor: personality.accentColor }]}>
           {portraitSource ? (
             <MonsterPortraitImage source={portraitSource} style={styles.portraitImage} />
@@ -361,7 +363,10 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
         ) : null}
         <Text style={styles.description}>{monster.description}</Text>
         <Text style={styles.personalityFlavor}>{personality.beforeBattleFlavor}</Text>
-
+    </>
+  );
+  const encountersSection = (
+    <>
         {/*
           Encounter configuration: each completed encounter shows what was
           ACTUALLY performed — its exercises and quantities, structure, rest,
@@ -434,7 +439,10 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
             />
           );
         })}
-
+    </>
+  );
+  const progressSection = (
+    <>
         <GlassCard style={styles.progressCard}>
           <Text style={styles.sectionLabel}>Monster Progress</Text>
           <View style={styles.statRow}>
@@ -448,7 +456,10 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
           <ProgressBar progress={completionPercent / 100} style={styles.progressBar} />
           <Text style={styles.completionText}>{completionPercent}% Complete</Text>
         </GlassCard>
-
+    </>
+  );
+  const dangerSection = (
+    <>
         {huntsCompleted > 0 ? (
           <GlassCard style={styles.progressCard}>
             <Text style={styles.sectionLabel}>Danger Zone</Text>
@@ -464,7 +475,10 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
             </Text>
           </GlassCard>
         ) : null}
-
+    </>
+  );
+  const bestiaryRecordSection = (
+    <>
         {bestiaryStats && bestiaryStats.timesDefeated > 0 ? (
           <GlassCard style={styles.progressCard}>
             <Text style={styles.sectionLabel}>Bestiary Record</Text>
@@ -496,7 +510,10 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
             </View>
           </GlassCard>
         ) : null}
-
+    </>
+  );
+  const historySection = (
+    <>
         {/*
           Phase 2.9: Hunt History — every completed result for this
           monster, newest first (getMonsterHistoryEntries), capped to
@@ -537,7 +554,10 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
             ) : null}
           </GlassCard>
         ) : null}
-
+    </>
+  );
+  const loreSection = (
+    <>
         {lore ? (
           <GlassCard style={styles.loreCard}>
             <Text style={styles.sectionLabel}>Bestiary</Text>
@@ -548,7 +568,10 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
             {lore.quotes[0] ? <Text style={styles.loreQuote}>"{lore.quotes[0]}"</Text> : null}
           </GlassCard>
         ) : null}
-
+    </>
+  );
+  const huntsSection = (
+    <>
         <GlassCard style={styles.huntsCard}>
           <Text style={styles.sectionLabel}>Hunts</Text>
           {monster.hunts.map((hunt) => {
@@ -636,7 +659,10 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
             );
           })}
         </GlassCard>
-
+    </>
+  );
+  const beginSection = (
+    <>
         {nextHunt ? (
           <Button
             label={`Begin ${nextHunt.name}`}
@@ -649,6 +675,44 @@ export function MonsterDetailScreen({ route, navigation }: Props) {
             style={styles.startButton}
           />
         ) : null}
+    </>
+  );
+
+  return (
+    <AppBackground style={styles.container}>
+      <Header title={monster.name} onBack={() => navigation.goBack()} />
+      <ScrollView contentContainerStyle={[styles.content, frame('wide')]}>
+        {isDesktop ? (
+          <View style={styles.desktopColumns}>
+            {/* Left: who the monster is and the workout it asks for. */}
+            <View style={styles.desktopColumnLeft}>
+              {identitySection}
+              {encountersSection}
+              {loreSection}
+            </View>
+            {/* Right: what to do next, then the record. */}
+            <View style={styles.desktopColumnRight}>
+              {huntsSection}
+              {beginSection}
+              {progressSection}
+              {bestiaryRecordSection}
+              {historySection}
+              {dangerSection}
+            </View>
+          </View>
+        ) : (
+          <>
+            {identitySection}
+            {encountersSection}
+            {progressSection}
+            {dangerSection}
+            {bestiaryRecordSection}
+            {historySection}
+            {loreSection}
+            {huntsSection}
+            {beginSection}
+          </>
+        )}
       </ScrollView>
       <ConfirmDialog
         visible={resetDialogVisible}
@@ -973,5 +1037,21 @@ const styles = StyleSheet.create({
   startButton: {
     width: '100%',
     marginTop: spacing.lg,
+  },
+  // Desktop Support: two columns inside the capped content frame.
+  desktopColumns: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xl,
+  },
+  desktopColumnLeft: {
+    flex: 1.15,
+    minWidth: 0,
+    alignItems: 'center',
+  },
+  desktopColumnRight: {
+    flex: 1,
+    minWidth: 0,
   },
 });

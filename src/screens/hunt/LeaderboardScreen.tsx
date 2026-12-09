@@ -8,6 +8,7 @@ import { contentEngine } from '../../../engines/content';
 import { useAppStore } from '../../store';
 import { getLeaderboard, LeaderboardEntry, LeaderboardFailure } from '../../services/supabase';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<HuntStackParamList, 'Leaderboard'>;
 
@@ -24,6 +25,8 @@ type LoadState =
 
 export function LeaderboardScreen({ route, navigation }: Props) {
   const { workoutId, monsterId } = route.params;
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const authStatus = useAppStore((state) => state.authStatus);
   const [state, setState] = useState<LoadState>({ phase: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -128,7 +131,7 @@ export function LeaderboardScreen({ route, navigation }: Props) {
       <FlatList
         data={state.entries}
         keyExtractor={(entry) => entry.userId}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, frame('reading')]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.bronze.base} />}
         renderItem={({ item }) => (
           <View style={styles.entryRow}>

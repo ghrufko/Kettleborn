@@ -6,6 +6,7 @@ import {
   Text,
   StyleProp,
   ViewStyle,
+  TextStyle,
   GestureResponderEvent,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -20,6 +21,8 @@ interface ButtonProps {
   variant?: ButtonVariant;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Optional label override (Desktop Support: larger Active Hunt controls). Omitted everywhere else. */
+  labelStyle?: StyleProp<TextStyle>;
 }
 
 const VARIANT_STYLES: Record<
@@ -46,7 +49,7 @@ const VARIANT_STYLES: Record<
   },
 };
 
-export function Button({ label, onPress, variant = 'primary', disabled, style }: ButtonProps) {
+export function Button({ label, onPress, variant = 'primary', disabled, style, labelStyle }: ButtonProps) {
   const scale = useRef(new Animated.Value(1)).current;
   const variantStyle = VARIANT_STYLES[variant];
 
@@ -90,7 +93,7 @@ export function Button({ label, onPress, variant = 'primary', disabled, style }:
           style,
         ]}
       >
-        <Text style={[styles.label, { color: variantStyle.text }]}>{label}</Text>
+        <Text style={[styles.label, { color: variantStyle.text }, labelStyle]}>{label}</Text>
       </Animated.View>
     </Pressable>
   );

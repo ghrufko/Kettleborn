@@ -5,6 +5,7 @@ import { ForgeStackParamList } from '../../navigation/types';
 import { Header, GlassCard, Button, ConfirmDialog, Toggle } from '../../components/core';
 import { useAppStore } from '../../store';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 import { SyncAccountPanel } from '../../components/sync/SyncAccountPanel';
 import { SYNC_TEXT } from '../../services/sync/syncMessages';
 
@@ -133,6 +134,8 @@ function ToggleRow({
 }
 
 export function SettingsScreen({ navigation }: Props) {
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const settings = useAppStore((state) => state.settings);
   const updateSettings = useAppStore((state) => state.updateSettings);
   const resetCampaignProgress = useAppStore((state) => state.resetCampaignProgress);
@@ -169,7 +172,7 @@ export function SettingsScreen({ navigation }: Props) {
   return (
     <View style={styles.container}>
       <Header title="Settings" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, frame('reading')]}>
         <AccountSection navigation={navigation} />
 
         <GlassCard style={styles.card}>

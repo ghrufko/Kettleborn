@@ -29,6 +29,13 @@ interface TimerWidgetProps {
   // other TimerWidget call site (TimerRunScreen, and inline/compact
   // elsewhere) is unaffected.
   gridCell?: boolean;
+  // Desktop Support: the Active Hunt laptop layout's main timer, read from
+  // across the room — full-width block, larger label, digits at
+  // `digitSize`. Opt-in; every existing call site is unaffected.
+  hero?: boolean;
+  digitSize?: number;
+  /** Border colour while not pulsing (hero: the phase colour). */
+  accentColor?: string;
 }
 
 function pad(value: number): string {
@@ -43,6 +50,9 @@ export function TimerWidget({
   compact = false,
   inline = false,
   gridCell = false,
+  hero = false,
+  digitSize,
+  accentColor,
 }: TimerWidgetProps) {
   const pulse = useRef(new Animated.Value(0)).current;
 
@@ -63,8 +73,9 @@ export function TimerWidget({
 
   const borderColor = pulse.interpolate({
     inputRange: [0, 1],
-    outputRange: [colors.border.hairline, colors.ember.glow],
+    outputRange: [accentColor ?? colors.border.hairline, colors.ember.glow],
   });
+  const heroDigits = hero && digitSize ? { fontSize: digitSize, lineHeight: Math.round(digitSize * 1.1) } : null;
 
   return (
     <Animated.View
@@ -73,10 +84,11 @@ export function TimerWidget({
         compact && styles.containerCompact,
         inline && styles.containerInline,
         gridCell && styles.containerGridCell,
+        hero && styles.containerHero,
         { borderColor },
       ]}
     >
-      <Text style={[styles.label, inline && styles.labelInline]}>{label}</Text>
+      <Text style={[styles.label, inline && styles.labelInline, hero && styles.labelHero]}>{label}</Text>
       <View style={styles.timeRow}>
         <Text
           style={[
@@ -84,6 +96,7 @@ export function TimerWidget({
             compact && styles.digitsCompact,
             inline && styles.digitsInline,
             gridCell && styles.digitsCompact,
+            heroDigits,
           ]}
         >
           {pad(minutes)}
@@ -94,6 +107,7 @@ export function TimerWidget({
             compact && styles.digitsCompact,
             inline && styles.digitsInline,
             gridCell && styles.digitsCompact,
+            heroDigits,
           ]}
         >
           :
@@ -104,6 +118,7 @@ export function TimerWidget({
             compact && styles.digitsCompact,
             inline && styles.digitsInline,
             gridCell && styles.digitsCompact,
+            heroDigits,
           ]}
         >
           {pad(seconds)}
@@ -150,6 +165,20 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
     justifyContent: 'center',
+  },
+  containerHero: {
+    width: '100%',
+    borderRadius: radii.lg,
+    borderWidth: 2,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    justifyContent: 'center',
+  },
+  labelHero: {
+    fontSize: fontSize.base,
+    letterSpacing: 3,
+    color: colors.text.secondary,
+    marginBottom: 0,
   },
   label: {
     fontFamily: fontFamily.displayRegular,

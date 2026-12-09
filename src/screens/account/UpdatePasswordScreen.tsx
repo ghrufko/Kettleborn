@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { GlassCard, Button, AppBackground } from '../../components/core';
 import { useAppStore } from '../../store';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 const MIN_PASSWORD_LENGTH = 6;
 
@@ -23,6 +24,8 @@ const MIN_PASSWORD_LENGTH = 6;
  * so this screen takes no navigation props.
  */
 export function UpdatePasswordScreen() {
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const authError = useAppStore((state) => state.authError);
   const completePasswordRecovery = useAppStore((state) => state.completePasswordRecovery);
   const cancelPasswordRecovery = useAppStore((state) => state.cancelPasswordRecovery);
@@ -76,7 +79,7 @@ export function UpdatePasswordScreen() {
   return (
     <AppBackground style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, frame('reading')]} keyboardShouldPersistTaps="handled">
           <GlassCard style={styles.card}>
             <Text style={styles.title}>Set a New Password</Text>
             <Text style={[styles.label, styles.labelSpaced]}>New Password</Text>

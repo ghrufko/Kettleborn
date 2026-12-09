@@ -9,6 +9,7 @@ import { useAppStore } from '../../store';
 import { CustomWorkoutExercise } from '../../models';
 import { convertKgToDisplay, convertDisplayToKg } from '../../utils/weight';
 import { colors, controls, fontFamily, fontSize, radii, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<TimerStackParamList, 'CustomWorkoutBuilder'>;
 
@@ -45,6 +46,8 @@ interface DraftExercise {
 
 export function CustomWorkoutBuilderScreen({ route, navigation }: Props) {
   const editingId = route.params?.id;
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const userCustomWorkouts = useAppStore((state) => state.userCustomWorkouts);
   const saveCustomWorkout = useAppStore((state) => state.saveCustomWorkout);
   const unitPreference = useAppStore((state) => state.settings?.unitPreference ?? 'kg');
@@ -146,7 +149,7 @@ export function CustomWorkoutBuilderScreen({ route, navigation }: Props) {
   return (
     <AppBackground style={styles.container}>
       <Header title="Custom Workout" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, frame('reading')]}>
         <GlassCard style={styles.section}>
           <Text style={styles.sectionLabel}>Workout Name</Text>
           <TextInput
@@ -399,12 +402,14 @@ export function CustomWorkoutBuilderScreen({ route, navigation }: Props) {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button
-          label="Start Workout"
-          disabled={!canStart || isSaving}
-          onPress={startWorkout}
-          style={styles.startButton}
-        />
+        <View style={frame('reading')}>
+          <Button
+            label="Start Workout"
+            disabled={!canStart || isSaving}
+            onPress={startWorkout}
+            style={styles.startButton}
+          />
+        </View>
       </View>
     </AppBackground>
   );

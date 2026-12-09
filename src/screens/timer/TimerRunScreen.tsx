@@ -12,6 +12,8 @@ import { useAppStore } from '../../store';
 import { useConditionalKeepAwake } from '../../utils/useConditionalKeepAwake';
 import { TimerInterval, TimerPreset } from '../../models';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
+import { getActiveHuntDesktopMetrics } from '../../utils/responsiveLayout';
 
 type Props = NativeStackScreenProps<TimerStackParamList, 'TimerRun'>;
 
@@ -62,6 +64,12 @@ interface TimerRunSessionProps {
 }
 
 function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
+  // Desktop Support: centred column and a larger countdown on a laptop.
+  const responsive = useResponsiveLayout();
+  const desktopDigitSize = responsive.isDesktop
+    ? getActiveHuntDesktopMetrics(responsive.width, responsive.height).timerDigitSize
+    : undefined;
+  const actionCell = responsive.isDesktop ? styles.actionCellDesktop : undefined;
   const [isSaving, setIsSaving] = useState(false);
   const [quitDialogVisible, setQuitDialogVisible] = useState(false);
   const keepScreenAwake = useAppStore((state) => state.settings?.keepScreenAwake ?? false);
@@ -122,7 +130,7 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
   return (
     <AppBackground style={styles.container}>
       <Header title={preset.name} onBack={handleQuit} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, responsive.frame('reading')]}>
         <ProgressBar
           progress={preset.rounds.length > 0 ? (session.stepIndex + 1) / session.totalSteps : 0}
           style={styles.progressBar}
@@ -159,6 +167,8 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
                 minutes={clock.minutes}
                 seconds={clock.seconds}
                 isRunning={session.status === 'active'}
+                hero={responsive.isDesktop}
+                digitSize={desktopDigitSize}
               />
             ) : (
               <View style={styles.manualBlock}>
@@ -176,7 +186,11 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
           </>
         )}
 
-        <View style={styles.actions}>
+        {/* Desktop Support: on a laptop window the controls share one row,
+            so the larger timer never pushes Skip / End below the fold
+            (seen at 1024×600). Phones keep the vertical stack — the cell
+            wrapper has no style there. */}
+        <View style={[styles.actions, responsive.isDesktop && !session.isComplete && styles.actionsRow]}>
           {session.isComplete ? (
             <Button
               label={isSaving ? 'Saving…' : 'Finish'}
@@ -187,21 +201,29 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
           ) : (
             <>
               {session.status !== 'awaiting-start' ? (
+                <View style={actionCell}>
+                  <Button
+                    label={session.status === 'paused' ? 'Resume' : 'Pause'}
+                    onPress={session.status === 'paused' ? session.resume : session.pause}
+                    style={styles.actionButton}
+                  />
+                </View>
+              ) : null}
+              <View style={actionCell}>
                 <Button
-                  label={session.status === 'paused' ? 'Resume' : 'Pause'}
-                  onPress={session.status === 'paused' ? session.resume : session.pause}
+                  label="Previous"
+                  variant="secondary"
+                  onPress={session.goToPrevious}
+                  disabled={session.stepIndex === 0}
                   style={styles.actionButton}
                 />
-              ) : null}
-              <Button
-                label="Previous"
-                variant="secondary"
-                onPress={session.goToPrevious}
-                disabled={session.stepIndex === 0}
-                style={styles.actionButton}
-              />
-              <Button label="Skip" variant="secondary" onPress={session.skip} style={styles.actionButton} />
-              <Button label="End" variant="destructive" onPress={handleQuit} style={styles.actionButton} />
+              </View>
+              <View style={actionCell}>
+                <Button label="Skip" variant="secondary" onPress={session.skip} style={styles.actionButton} />
+              </View>
+              <View style={actionCell}>
+                <Button label="End" variant="destructive" onPress={handleQuit} style={styles.actionButton} />
+              </View>
             </>
           )}
         </View>
@@ -307,5 +329,12 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     width: '100%',
+  },
+  actionsRow: {
+    flexDirection: 'row',
+  },
+  actionCellDesktop: {
+    flex: 1,
+    minWidth: 0,
   },
 });

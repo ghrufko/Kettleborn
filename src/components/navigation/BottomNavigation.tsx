@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { getLayoutClass } from '../../utils/responsiveLayout';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
@@ -34,7 +35,12 @@ export function BottomNavigation({ state, descriptors, navigation }: BottomTabBa
   // on focus (and clears it on blur) — that half of the wiring was already
   // correct, this component just never read it. StyleSheet.flatten handles
   // both object and array style values safely.
-  const isNarrow = useWindowDimensions().width < 360;
+  const { width, height } = useWindowDimensions();
+  const isNarrow = width < 360;
+  // Desktop Support: MainTabs puts the bar on the left on a desktop
+  // window (tabBarPosition 'left'); the same tabs then render as a
+  // vertical rail. Same icons, labels, order and active marker.
+  const isRail = getLayoutClass(width, height) === 'desktop';
   const focusedOptions = descriptors[state.routes[state.index].key].options;
   // tabBarStyle's declared type includes Animated-interpolated variants
   // that don't apply here in practice (this app only ever sets a plain
@@ -46,8 +52,8 @@ export function BottomNavigation({ state, descriptors, navigation }: BottomTabBa
   }
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.safeArea}>
-      <View style={styles.row}>
+    <SafeAreaView edges={isRail ? ['left', 'top', 'bottom'] : ['bottom']} style={isRail ? styles.railSafeArea : styles.safeArea}>
+      <View style={isRail ? styles.rail : styles.row}>
         {state.routes.map((route, index) => {
           const isActive = state.index === index;
           const iconName = TAB_ICONS[route.name] ?? 'ellipse';
@@ -71,7 +77,12 @@ export function BottomNavigation({ state, descriptors, navigation }: BottomTabBa
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
               accessibilityLabel={label}
-              style={styles.tab}
+              style={(state) => [
+                isRail ? styles.railTab : styles.tab,
+                // Pointer hover is a hint only; the active marker and
+                // label colour are what say which tab is selected.
+                isRail && (state as { hovered?: boolean }).hovered && !isActive && styles.railTabHovered,
+              ]}
             >
               <Ionicons
                 name={iconName}
@@ -81,7 +92,7 @@ export function BottomNavigation({ state, descriptors, navigation }: BottomTabBa
               <Text style={[styles.label, isNarrow && styles.labelNarrow, isActive && styles.labelActive]} numberOfLines={1}>
                 {label}
               </Text>
-              {isActive ? <View style={styles.activeIndicator} /> : null}
+              {isActive ? <View style={isRail ? styles.railActiveIndicator : styles.activeIndicator} /> : null}
             </Pressable>
           );
         })}
@@ -129,6 +140,38 @@ const styles = StyleSheet.create({
     top: -1,
     width: 24,
     height: 2,
+    borderRadius: 1,
+    backgroundColor: colors.ember.base,
+  },
+  // Desktop rail: the bottom bar's surface and hairline, turned on its side.
+  railSafeArea: {
+    width: 104,
+    backgroundColor: colors.void.surface,
+    borderRightWidth: 1,
+    borderRightColor: colors.border.hairline,
+  },
+  rail: {
+    flex: 1,
+    paddingTop: spacing.lg,
+    gap: spacing.xs,
+  },
+  railTab: {
+    minHeight: 72,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginHorizontal: spacing.xs,
+    borderRadius: 10,
+  },
+  railTabHovered: {
+    backgroundColor: colors.charcoal.base,
+  },
+  railActiveIndicator: {
+    position: 'absolute',
+    left: -spacing.xs,
+    top: 18,
+    bottom: 18,
+    width: 2,
     borderRadius: 1,
     backgroundColor: colors.ember.base,
   },

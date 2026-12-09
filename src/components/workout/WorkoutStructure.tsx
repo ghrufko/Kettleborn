@@ -20,6 +20,12 @@ interface Props {
   onExercisePress?: (exercise: Exercise) => void;
   /** An instruction after the whole sequence ("Another arm" — sequenceEndNote), in the same gold as "→ SWITCH HANDS". */
   endNote?: string | null;
+  /**
+   * Desktop Support: explicit name/target font sizes for the Active Hunt
+   * laptop layout (read from a distance). Overrides `hud` sizing when set;
+   * omitted everywhere else, so phone sizes are unchanged.
+   */
+  displaySize?: { name: number; target: number } | null;
 }
 
 function AlternatingHandChain({
@@ -28,10 +34,12 @@ function AlternatingHandChain({
   hud,
   navigate,
   onExercisePress,
+  sizedName,
 }: {
   exercises: WorkoutPresentationGroup['exercises'];
   compact: boolean;
   hud: boolean;
+  sizedName?: { fontSize: number; lineHeight: number };
   navigate: (screen: string, params: { exerciseId: string }) => void;
   onExercisePress?: (exercise: WorkoutPresentationGroup['exercises'][number]) => void;
 }) {
@@ -54,12 +62,12 @@ function AlternatingHandChain({
             {index > 0 ? <Text style={styles.sequenceArrow}> → </Text> : null}
             {libraryEntry || onExercisePress ? (
               <Pressable onPress={onPress} accessibilityRole="link">
-                <Text style={[styles.sequenceMovement, compact && styles.sequenceMovementCompact, hud && (compact ? styles.hudNameCompact : styles.hudName)]}>
+                <Text style={[styles.sequenceMovement, compact && styles.sequenceMovementCompact, hud && (compact ? styles.hudNameCompact : styles.hudName), sizedName]}>
                   {exercise.name}
                 </Text>
               </Pressable>
             ) : (
-              <Text style={[styles.sequenceMovement, compact && styles.sequenceMovementCompact, hud && (compact ? styles.hudNameCompact : styles.hudName)]}>
+              <Text style={[styles.sequenceMovement, compact && styles.sequenceMovementCompact, hud && (compact ? styles.hudNameCompact : styles.hudName), sizedName]}>
                 {exercise.name}
               </Text>
             )}
@@ -88,11 +96,20 @@ function AlternatingHandChain({
 }
 
 /** Shared readable, numbered view of the authored chain/complex structure. */
-export function WorkoutStructure({ groups, compact = false, hud = false, onExercisePress, endNote = null }: Props) {
+export function WorkoutStructure({ groups, compact = false, hud = false, onExercisePress, endNote = null, displaySize = null }: Props) {
   const navigation = useNavigation<any>();
-  const nameStyle = [styles.exerciseName, compact && styles.exerciseNameCompact, hud && (compact ? styles.hudNameCompact : styles.hudName)];
-  const targetStyle = [styles.target, compact && styles.targetCompact, hud && (compact ? styles.hudTargetCompact : styles.hudTarget)];
-  const indexStyle = [styles.index, compact && styles.indexCompact, hud && styles.hudIndex];
+  const sized = displaySize
+    ? {
+        name: { fontSize: displaySize.name, lineHeight: Math.round(displaySize.name * 1.25) },
+        target: { fontSize: displaySize.target, width: Math.round(displaySize.target * 4.4) },
+        index: { fontSize: Math.round(displaySize.name * 0.72), lineHeight: Math.round(displaySize.name * 1.25), width: Math.round(displaySize.name * 1.3) },
+        heading: { fontSize: Math.max(fontSize.base, Math.round(displaySize.name * 0.6)) },
+        summary: { fontSize: Math.max(fontSize.xs, Math.round(displaySize.name * 0.46)) },
+      }
+    : null;
+  const nameStyle = [styles.exerciseName, compact && styles.exerciseNameCompact, hud && (compact ? styles.hudNameCompact : styles.hudName), sized?.name];
+  const targetStyle = [styles.target, compact && styles.targetCompact, hud && (compact ? styles.hudTargetCompact : styles.hudTarget), sized?.target];
+  const indexStyle = [styles.index, compact && styles.indexCompact, hud && styles.hudIndex, sized?.index];
   if (!groups.length) return null;
 
   return (
@@ -100,12 +117,12 @@ export function WorkoutStructure({ groups, compact = false, hud = false, onExerc
       {groups.map((group, index) => (
         <View key={group.id} style={[styles.group, index > 0 && styles.groupDivider, compact && styles.groupCompact]}>
           <View style={styles.headingRow}>
-            <Text style={[styles.heading, compact && styles.headingCompact]}>{group.label}</Text>
+            <Text style={[styles.heading, compact && styles.headingCompact, sized?.heading]}>{group.label}</Text>
             {group.occurrenceCount > 1 ? (
               <Text style={styles.occurrence}>{group.occurrence}/{group.occurrenceCount}</Text>
             ) : null}
           </View>
-          <Text style={styles.summary}>
+          <Text style={[styles.summary, sized?.summary]}>
             {group.kind === 'chain' && /^Chain \d+$/i.test(group.label) ? `${group.label.split(' ')[1]} passes · ` : ''}
             {group.exercises.length} {group.exercises.length === 1 ? 'exercise' : 'exercises'}
             {group.repsEach !== null ? ` · ${group.repsEach} rep${group.repsEach === 1 ? '' : 's'} each` : ''}
@@ -123,6 +140,7 @@ export function WorkoutStructure({ groups, compact = false, hud = false, onExerc
                 hud={hud}
                 navigate={(screen, params) => navigation.navigate(screen, params)}
                 onExercisePress={onExercisePress}
+                sizedName={sized?.name}
               />
             </>
           ) : <View style={styles.exerciseList}>

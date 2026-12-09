@@ -17,6 +17,7 @@ import { getCustomWorkoutTotals, getIntervalTimerTotals, CustomWorkoutTotals, In
 import { WorkoutResult } from '../../models';
 import { HunterStackParamList } from '../../navigation/types';
 import { colors, fontFamily, fontSize, spacing, glow } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 import { SyncStatusCard } from '../../components/sync/SyncStatusCard';
 
 function formatTime(minutesSeconds: { timeMinutes: number; timeSeconds: number }): string {
@@ -30,6 +31,8 @@ function formatSecondsClock(totalSeconds: number): string {
 }
 
 export function HunterScreen() {
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const navigation = useNavigation<NavigationProp<HunterStackParamList>>();
   const user = useAppStore((state) => state.user);
   const chronicle = useAppStore((state) => state.chronicle);
@@ -106,7 +109,7 @@ export function HunterScreen() {
   return (
     <AppBackground style={styles.container}>
       <Header title="Hunter" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, frame('standard')]}>
         <View style={[styles.avatar, glow.sm]}>
           <Text style={styles.avatarInitial}>{user?.displayName.charAt(0) ?? 'H'}</Text>
         </View>

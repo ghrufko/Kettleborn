@@ -10,6 +10,7 @@ import { EquipmentIcon } from '../../components/monster/EquipmentIcon';
 import { EquipmentRule } from '../../utils/equipmentRules';
 import { LIBRARY_FILTERS, LibraryFilter, filterLibrary } from '../../utils/exerciseLibraryFilters';
 import { colors, fontFamily, fontSize, radii, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<HuntStackParamList, 'ExerciseLibrary'>;
 
@@ -23,6 +24,8 @@ function libraryEquipmentRule(entry: ExerciseLibraryEntry): EquipmentRule | null
 }
 
 export function ExerciseLibraryScreen({ navigation }: Props) {
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const allEntries = contentEngine.getExerciseLibrary();
   const [query, setQuery] = useState('');
   // Correction Sprint 4: ALL · 1KB · 2KB · then the movement categories.
@@ -34,7 +37,7 @@ export function ExerciseLibraryScreen({ navigation }: Props) {
     <AppBackground style={styles.container}>
       <Header title="Exercise Library" onBack={() => navigation.goBack()} />
 
-      <View style={styles.searchRow}>
+      <View style={[styles.searchRow, frame('standard')]}>
         <Ionicons name="search" size={16} color={colors.text.muted} style={styles.searchIcon} />
         <TextInput
           value={query}
@@ -48,7 +51,7 @@ export function ExerciseLibraryScreen({ navigation }: Props) {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={styles.filterScroll}
+        style={[styles.filterScroll, frame('standard')]}
         contentContainerStyle={styles.filterRow}
       >
         {LIBRARY_FILTERS.map((filter) => {
@@ -70,7 +73,7 @@ export function ExerciseLibraryScreen({ navigation }: Props) {
         })}
       </ScrollView>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, frame('standard')]}>
         {entries.length === 0 ? (
           <Text style={styles.emptyText}>No exercises match your search.</Text>
         ) : (

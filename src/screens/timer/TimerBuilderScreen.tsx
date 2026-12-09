@@ -8,6 +8,7 @@ import { contentEngine } from '../../../engines/content';
 import { useAppStore } from '../../store';
 import { TimerRound, TimerInterval } from '../../models';
 import { colors, controls, fontFamily, fontSize, radii, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<TimerStackParamList, 'TimerBuilder'>;
 
@@ -76,6 +77,8 @@ function MiniToggle({ label, value, onToggle }: { label: string; value: boolean;
 }
 
 export function TimerBuilderScreen({ navigation }: Props) {
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const saveTimerPreset = useAppStore((state) => state.saveTimerPreset);
   const workouts = contentEngine.getAllWorkouts();
 
@@ -177,7 +180,7 @@ export function TimerBuilderScreen({ navigation }: Props) {
   return (
     <AppBackground style={styles.container}>
       <Header title="New Timer" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, frame('reading')]}>
         <TextInput
           value={name}
           onChangeText={setName}
@@ -300,12 +303,14 @@ export function TimerBuilderScreen({ navigation }: Props) {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button
-          label={isSaving ? 'Saving…' : 'Save Timer'}
-          onPress={handleSave}
-          disabled={!canSave}
-          style={styles.saveButton}
-        />
+        <View style={frame('reading')}>
+          <Button
+            label={isSaving ? 'Saving…' : 'Save Timer'}
+            onPress={handleSave}
+            disabled={!canSave}
+            style={styles.saveButton}
+          />
+        </View>
       </View>
     </AppBackground>
   );

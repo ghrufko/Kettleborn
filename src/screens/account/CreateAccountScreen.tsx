@@ -16,6 +16,7 @@ import { Header, GlassCard, Button, AppBackground } from '../../components/core'
 import { useAppStore } from '../../store';
 import { resendConfirmation } from '../../services/supabase';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 
 type Props = NativeStackScreenProps<ForgeStackParamList, 'CreateAccount'>;
 
@@ -28,6 +29,8 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 6;
 
 export function CreateAccountScreen({ navigation }: Props) {
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const authStatus = useAppStore((state) => state.authStatus);
   const authError = useAppStore((state) => state.authError);
   const authSignUp = useAppStore((state) => state.authSignUp);
@@ -144,7 +147,7 @@ export function CreateAccountScreen({ navigation }: Props) {
     <AppBackground style={styles.container}>
       <Header title="Create Account" onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, frame('reading')]} keyboardShouldPersistTaps="handled">
           <GlassCard style={styles.card}>
             <Text style={styles.label}>Email</Text>
             <TextInput

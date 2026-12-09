@@ -20,6 +20,7 @@ import { useStaggeredReveal } from '../../utils/useStaggeredReveal';
 import { getRoundStats } from '../../utils/roundStats';
 import { convertKgToDisplay, formatVolume, formatWeightPair } from '../../utils/weight';
 import { colors, fontFamily, fontSize, spacing, glow } from '../../theme';
+import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 import { SYNC_TEXT } from '../../services/sync/syncMessages';
 
 type Props = NativeStackScreenProps<HuntStackParamList, 'HuntComplete'>;
@@ -87,6 +88,8 @@ function formatTime(seconds: number): string {
 
 export function HuntCompleteScreen({ route, navigation }: Props) {
   const { monsterId, huntId, workoutId } = route.params;
+  // Desktop Support: centred, width-capped column on wide windows (phones unchanged).
+  const { frame } = useResponsiveLayout();
   const monster = contentEngine.getMonster(monsterId);
   const hunt = contentEngine.getHunt(monsterId, huntId);
   const summary = useAppStore((state) => state.lastHuntSummary);
@@ -246,11 +249,14 @@ export function HuntCompleteScreen({ route, navigation }: Props) {
       />
 
       <Animated.ScrollView
-        contentContainerStyle={{
-          alignItems: 'center',
-          width: '100%',
-          padding: spacing.xl,
-        }}
+        contentContainerStyle={[
+          {
+            alignItems: 'center',
+            width: '100%',
+            padding: spacing.xl,
+          },
+          frame('reading'),
+        ]}
         style={{ width: '100%' }}
       >
         <Animated.View style={[styles.beat, revealStyle(0)]}>
