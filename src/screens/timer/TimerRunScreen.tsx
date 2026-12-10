@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { TimerStackParamList } from '../../navigation/types';
@@ -71,6 +71,9 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
     : undefined;
   const actionCell = responsive.isDesktop ? styles.actionCellDesktop : undefined;
   const [isSaving, setIsSaving] = useState(false);
+  /** One save at a time, even for two presses inside one render (the state lags a render). */
+  const savingRef = useRef(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [quitDialogVisible, setQuitDialogVisible] = useState(false);
   const keepScreenAwake = useAppStore((state) => state.settings?.keepScreenAwake ?? false);
   useConditionalKeepAwake(keepScreenAwake);
@@ -101,7 +104,10 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
   // then); End/Back before that saves nothing.
   const handleFinish = async () => {
     if (isSaving || !session.isComplete) return;
+    if (savingRef.current) return;
+    savingRef.current = true;
     setIsSaving(true);
+    setSaveError(null);
     try {
       await onSave({
         presetId: preset.id,
@@ -110,7 +116,11 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
         weightKg: null,
       });
       onExit();
+    } catch {
+      // The save runs in one transaction: nothing was written, so Finish can simply be tried again.
+      setSaveError("Couldn't save this timer. Nothing was recorded — tap Finish to try again.");
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -227,6 +237,7 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
             </>
           )}
         </View>
+        {saveError ? <Text style={styles.saveError}>{saveError}</Text> : null}
       </ScrollView>
       <ConfirmDialog
         visible={quitDialogVisible}
@@ -245,6 +256,7 @@ function TimerRunSession({ preset, onExit, onSave }: TimerRunSessionProps) {
 }
 
 const styles = StyleSheet.create({
+  saveError: { marginTop: spacing.sm, fontFamily: fontFamily.bodyRegular, fontSize: fontSize.sm, color: colors.ember.base, textAlign: 'center' },
   container: {
     flex: 1,
   },

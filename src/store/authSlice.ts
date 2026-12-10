@@ -368,11 +368,24 @@ export const createAuthSlice: StateCreator<AppStore, [], [], AuthSlice> = (set, 
         set({ authError: result.error });
         return result;
       }
-      set({ passwordRecoveryPending: false, authError: null });
+      // App.tsx leaves the password screen as soon as this flag clears, so the success is
+      // confirmed with a notice rather than the screen's own "done" state.
+      set({
+        passwordRecoveryPending: false,
+        authError: null,
+        authNotice: { tone: 'info', title: 'Password Updated', message: 'Your password has been changed.' },
+      });
       return result;
     },
 
     cancelPasswordRecovery: () => set({ passwordRecoveryPending: false }),
+
+    // Account milestone: a signed-in player changes their password through the same
+    // UpdatePasswordScreen the reset link opens (updatePassword needs a signed-in session).
+    beginPasswordChange: () => {
+      if (get().authStatus !== 'signed_in') return;
+      set({ passwordRecoveryPending: true, authError: null });
+    },
 
     clearAuthError: () => set({ authError: null }),
 

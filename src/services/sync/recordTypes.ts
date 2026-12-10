@@ -249,3 +249,24 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, string>> = {
   sync_notice: 'system (player notices produced by sync)',
   sqlite_sequence: 'system (SQLite AUTOINCREMENT bookkeeping)',
 };
+
+/** Server bookkeeping, and per-install bookkeeping that never carries player meaning. */
+const BOOKKEEPING = new Set(['entity_key', 'server_seq', 'server_created_at', 'server_updated_at', 'updated_at']);
+
+/**
+ * Whether a local record and the server's differ only in bookkeeping. For equipment the
+ * identity is sync_key, so its per-install uuid is bookkeeping too. Anything else differing
+ * (a name, a weight, a deletion) is a real conflict and is shown to the player.
+ */
+export function sameSubstance(type: EntityType, local: Record<string, unknown>, server: unknown): boolean {
+  if (!server || typeof server !== 'object') return false;
+  const ignore = (k: string) => BOOKKEEPING.has(k) || (type === 'equipment' && k === 'uuid');
+  const norm = (o: Record<string, unknown>) =>
+    Object.keys(o)
+      .filter((k) => !ignore(k))
+      .sort()
+      .map((k) => [k, o[k] === undefined ? null : o[k]]);
+  const l = norm(local);
+  const r = norm(server as Record<string, unknown>);
+  return JSON.stringify(l) === JSON.stringify(r);
+}

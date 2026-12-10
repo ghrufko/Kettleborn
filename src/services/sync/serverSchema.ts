@@ -349,7 +349,18 @@ ${cases}
         else jsonb_build_object('status', 'invalid', 'error', 'unknown entity_type')
       end;
     exception when others then
-      v_res := jsonb_build_object('status', 'invalid', 'error', sqlerrm);
+      -- Only an error caused by the change's own data is a permanent answer for this
+      -- device_seq: data exceptions (22xxx: bad type, too long, invalid JSON…), constraint
+      -- violations (23xxx: check, not null…) and explicit raises (P0xxx: the guard trigger,
+      -- this file's own checks). It is recorded below and returned again on every retry.
+      -- Anything else — serialization failure, deadlock, lock or resource limits, internal
+      -- or system errors — is transient: re-raised, so the whole batch rolls back with
+      -- nothing recorded, the client keeps every change queued and resends the same
+      -- device_seqs later (idempotent: applied once, then reported as duplicates).
+      if left(sqlstate, 2) not in ('22', '23', 'P0') then
+        raise;
+      end if;
+      v_res := jsonb_build_object('status', 'invalid', 'error', sqlerrm, 'sqlstate', sqlstate);
     end;
     v_res := v_res || jsonb_build_object('device_seq', v_seq);
     insert into public.sync_mutation (user_id, device_uuid, device_seq, outcome) values (v_uid, p_device, v_seq, v_res);

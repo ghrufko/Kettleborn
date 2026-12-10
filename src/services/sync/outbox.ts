@@ -1,10 +1,13 @@
 import { runInTransaction } from '../db/transaction';
 import { newUuid } from '../../utils/uuid';
-import { RECORD_TYPES, SEED_ORDER, type EntityType } from './recordTypes';
+import { RECORD_TYPES, SEED_ORDER, sameSubstance, type EntityType } from './recordTypes';
 import { encodeRow, readRecord, type Payload, type ReadConnection } from './encoding';
 import { applyServerValue, getItemVersion, setItemVersion, upsertLocal } from './apply';
 import { nextClaimStatus } from './claimStatus';
 import { LOCAL_USER_ID } from '../../constants/localUser';
+import { rebuildTotals } from '../projections/rebuild';
+import { loadProjectionInput } from '../projections/load';
+import { getLevelForTotalXP } from '../../../engines/progress/progressionEngine';
 
 /**
  * Cloud Save P5 — the local upload queue (sync_outbox, migration 19).
@@ -236,11 +239,25 @@ export async function applyAck(db: QueueConnection, deviceSeq: number, outcome: 
         stage,
         epoch
       );
-      if (mine?.status === 'pending') {
+      if (mine?.status === 'pending' || mine?.status === 'local_final') {
         await addBonusNotice(db, 'bonus_lost', mine.result_uuid);
       }
+      // A 'local_final' claim was already counted in confirmed XP. It only meets another
+      // device's claim when two histories are combined (Account milestone, Case B) or two
+      // installs were linked to one empty account at the same time. One first-clear bonus
+      // per stage per account: the bonus moves out of confirmed XP in this same
+      // transaction, so the stored total always equals the rebuild (never a guard failure).
+      const xpBefore = mine?.status === 'local_final' ? await confirmedXp(db) : null;
       if (outcome.serverValue && typeof outcome.serverValue === 'object') {
         await upsertLocal(db, LOCAL_USER_ID, 'first_clear_claim', outcome.serverValue as Payload);
+      }
+      if (xpBefore !== null) {
+        const lost = xpBefore - (await confirmedXp(db));
+        if (lost > 0) {
+          await db.runAsync('UPDATE user SET total_xp = MAX(0, total_xp - ?) WHERE id = ?;', lost, LOCAL_USER_ID);
+          const xp = await db.getFirstAsync<{ total_xp: number }>('SELECT total_xp FROM user WHERE id = ?;', LOCAL_USER_ID);
+          if (xp) await db.runAsync('UPDATE user SET level = ? WHERE id = ?;', getLevelForTotalXP(xp.total_xp), LOCAL_USER_ID);
+        }
       }
       await setItemVersion(db, inFlight.entity_type, inFlight.entity_key, null, outcome.serverSeq);
       return;
@@ -248,6 +265,14 @@ export async function applyAck(db: QueueConnection, deviceSeq: number, outcome: 
     if (outcome.status === 'stale') {
       // The newest local state goes into the conflict record — the successor's if there is one.
       const newest = successor ?? inFlight;
+      if (inFlight.field === null && sameSubstance(inFlight.entity_type, JSON.parse(newest.payload_json), outcome.serverValue)) {
+        // Account milestone: both sides hold the same thing (e.g. the default kettlebells every
+        // install creates, met when two histories are combined) — only bookkeeping differs.
+        // Nothing for the player to choose: the server's copy is kept, no conflict is recorded.
+        await db.runAsync('DELETE FROM sync_outbox WHERE device_seq IN (?, ?);', deviceSeq, successor?.device_seq ?? -1);
+        await applyServerValue(db, LOCAL_USER_ID, inFlight.entity_type, inFlight.entity_key, null, outcome.serverValue, outcome.serverSeq);
+        return;
+      }
       await db.runAsync(
         `INSERT INTO sync_conflict (conflict_uuid, entity_type, entity_key, field, local_value_json, local_device_seq,
            base_seq, server_value_json, server_seq, detected_at, status)
@@ -291,6 +316,11 @@ async function addBonusNotice(db: QueueConnection, kind: 'bonus_confirmed' | 'bo
     JSON.stringify({ xp: row?.bonus ?? 0, resultUuid }),
     new Date().toISOString()
   );
+}
+
+/** Confirmed XP as the rebuild computes it from the facts (hunt counts don't affect XP). */
+async function confirmedXp(_db: QueueConnection): Promise<number> {
+  return rebuildTotals(await loadProjectionInput(LOCAL_USER_ID, {})).confirmedXP;
 }
 
 function splitClaimKey(key: string): [string, number] {

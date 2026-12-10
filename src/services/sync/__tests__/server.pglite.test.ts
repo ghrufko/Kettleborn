@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -72,8 +72,11 @@ test('D13: the client_result_id migration is archived unchanged and is not in th
   const name = '20261010120000_workout_results_client_id_uniqueness.sql';
   assert.equal(existsSync(`${ROOT}supabase/migrations/${name}`), false);
   const archived = readFileSync(`${ROOT}supabase/migrations_archive/${name}`, 'utf8');
-  const original = execFileSync('git', ['show', `HEAD:supabase/migrations/${name}`], { cwd: ROOT }).toString();
-  assert.equal(archived, original);
+  // Byte-for-byte the file as first committed (fb5be51), pinned by hash rather than read from
+  // HEAD: once the move to the archive is committed, HEAD no longer has the original path.
+  // Line endings are normalised so a CRLF checkout compares the same content.
+  const ORIGINAL_SHA256 = '45f6a73c4ed7855fe832a68fd3431148a7b591f51907d18ed93da14a5611205c';
+  assert.equal(createHash('sha256').update(archived.replace(/\r\n/g, '\n')).digest('hex'), ORIGINAL_SHA256);
 });
 
 test('one table per record type, each with row-level security and no client write privilege', async () => {

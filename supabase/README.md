@@ -46,12 +46,17 @@ A minimal, typed client boundary now exists in the app itself, at
 `src/services/supabase/`:
 
 - `config.ts` — reads `EXPO_PUBLIC_SUPABASE_URL` /
-  `EXPO_PUBLIC_SUPABASE_ANON_KEY` from `process.env` and returns a
+  `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from `process.env` and returns a
   discriminated `SupabaseConfigState` (`unconfigured` / `invalid` /
   `configured`). Pure and synchronous — no I/O, never throws. Includes a
   best-effort check that rejects a service-role/secret key placed in the
-  anon-key slot (both the legacy JWT `role` claim and the newer
-  `sb_secret_...` prefix).
+  publishable-key slot (both the legacy JWT `role` claim and the newer
+  `sb_secret_...` prefix). Since the API-key migration it also rejects
+  any legacy JWT-based key (reason `legacy_jwt_key`) and anything not
+  starting with `sb_publishable_` (reason `not_a_publishable_key`): the
+  slot takes the publishable key only. The old variable name
+  `EXPO_PUBLIC_SUPABASE_ANON_KEY` is no longer read at all — see
+  "API-key migration" below.
 - `client.ts` — `getSupabaseClient()` lazily constructs and memoizes a
   `SupabaseClient<Database>`, returning `null` (never throwing) when
   configuration is absent or invalid. **Nothing in the app calls this
@@ -111,7 +116,7 @@ an actual device/simulator — verify in whichever phase first calls
 
 The app requires **no environment variables at all** to run — this was
 verified above with both variables unset. Both
-`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are
+`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are
 optional; if either is missing, `getSupabaseConfigState()` returns
 `{ status: 'unconfigured' }` (if both are missing) or
 `{ status: 'invalid', reason: ... }` (if only one is set, or a value is
@@ -120,20 +125,48 @@ state.
 
 To opt into cloud features in development: copy `.env.example` (repo
 root) to `.env.local` (already gitignored) and fill in a real project's
-URL and anon/publishable key.
+URL (`EXPO_PUBLIC_SUPABASE_URL`) and publishable key
+(`EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...`; the legacy JWT
+anon key is no longer accepted).
 
 **Why public client keys are not secrets:** the `EXPO_PUBLIC_` prefix
 means Expo inlines the value into the JS bundle at build time
 (`babel-preset-expo` does this automatically — confirmed against this
 project's actual `babel.config.js`, no extra configuration needed). The
-anon/publishable key is specifically designed by Supabase to be shipped
+publishable key is specifically designed by Supabase to be shipped
 this way; it grants no access on its own — every table's Row Level
 Security policy (see "RLS summary" below) is what actually controls what
 an authenticated-or-anonymous request can do. **Why the service-role/
 secret key must never appear here:** that key bypasses RLS entirely,
-has no public-safe use, and must only ever live on a server you control
-(none exists in this project). `config.ts`'s `looksLikeSecretKey()`
-check exists specifically to catch this mistake early.
+has no public-safe use, and must only ever live server-side. The only
+server code that uses one is the `delete-account` Edge Function, which
+reads the `default` key from `SUPABASE_SECRET_KEYS` in Supabase's own
+function environment (never the legacy `SUPABASE_SERVICE_ROLE_KEY`) and
+refuses all requests if it is missing or malformed. `config.ts`'s
+`looksLikeSecretKey()` check exists specifically to catch this mistake early,
+and `metro.config.js` runs `scripts/public-env-guard.js` before every bundle:
+the build fails (naming the variable, never the value) if any `EXPO_PUBLIC_`
+variable holds a `sb_secret_` key or a legacy `service_role` JWT — refusing to
+*use* such a key is not enough, because Expo would still inline it.
+
+### API-key migration (legacy anon/service_role → publishable/secret)
+
+| Where | Before | Now |
+|---|---|---|
+| App (web + Android), `src/services/supabase/config.ts` | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = the `default` publishable key (`sb_publishable_...`) |
+| `delete-account` Edge Function | — (written for the new keys from the start) | `SUPABASE_SECRET_KEYS` / `SUPABASE_PUBLISHABLE_KEYS` (injected by Supabase, JSON), entry `default` |
+| Anything | `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` | never read (tests enforce this: `src/security/__tests__/apiKeyMigration.test.ts`) |
+
+Manual steps (values never go into the repository, a terminal or a chat):
+1. In your local `.env.local`, rename `EXPO_PUBLIC_SUPABASE_ANON_KEY` to
+   `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and make sure its value is the
+   `sb_publishable_...` key (Dashboard → Project Settings → API Keys).
+2. Same rename in Netlify (Site configuration → Environment variables),
+   then redeploy — values are inlined at build time.
+3. Rebuild/export with `--clear` so Metro does not reuse a cached
+   transform holding the old configuration.
+4. Only then deactivate the legacy keys (Dashboard → Project Settings →
+   API Keys → Legacy API Keys); see `RELEASE_READINESS.md`.
 
 ## What you need to do to actually stand this up
 
@@ -164,7 +197,7 @@ check exists specifically to catch this mistake early.
    one part PGlite testing couldn't validate, since it has no real
    GoTrue-managed `auth.users` table).
 6. Come back and tell me it's live — Phase 2 (account identity in the
-   app) needs your project URL and anon key.
+   app) needs your project URL and publishable key.
 
 ## Scope of this phase
 
@@ -273,7 +306,7 @@ or its CLI's migration-tracking.
    itself informative (likely a real-auth-schema or real-Postgres-config
    detail PGlite couldn't surface) and should be understood before
    proceeding, not patched around.
-5. Only after that passes: hand the project URL + anon key to whoever
+5. Only after that passes: hand the project URL + publishable key to whoever
    starts Phase 2.
 
 ## Tables

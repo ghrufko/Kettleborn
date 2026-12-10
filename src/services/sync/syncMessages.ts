@@ -21,6 +21,8 @@ export const SYNC_TEXT = {
   deleteAnyway: 'Delete anyway',
   offerLink: "Back up this device's progress to your account?",
   offerRestore: 'Restore your progress from your account?',
+  offerMerge:
+    "This device and your account both have progress. Combine them? Every workout from both is kept; nothing is deleted. Where the same setting differs, your account's version is used and this device's is kept for you to review.",
   refused:
     'This device already has its own progress, and your account has different progress. This device keeps playing without syncing.',
   otherAccount: "This device's progress belongs to another account. Sign in with that account to sync.",

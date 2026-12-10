@@ -5,6 +5,7 @@ import { shareDataExport } from '../../services/sync/exportShare';
 import { useAppStore } from '../../store';
 import { SYNC_TEXT } from '../../services/sync/syncMessages';
 import { colors, fontFamily, fontSize, spacing } from '../../theme';
+import { CloudStatusBlock } from './CloudStatusBlock';
 
 /**
  * Cloud Save P9 — inside Settings → Account (signed in): the link /
@@ -15,6 +16,7 @@ export function SyncAccountPanel() {
   const sync = useAppStore((state) => state.sync);
   const confirmLink = useAppStore((state) => state.confirmLink);
   const confirmRestore = useAppStore((state) => state.confirmRestore);
+  const confirmMerge = useAppStore((state) => state.confirmMerge);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const deleteCloudAccount = useAppStore((state) => state.deleteCloudAccount);
@@ -22,7 +24,8 @@ export function SyncAccountPanel() {
   const [accountError, setAccountError] = useState<string | null>(null);
 
   useEffect(() => setDismissed(null), [sync.decision]);
-  if (sync.decision === 'off') return null;
+  // Account milestone: the saving/backup status is always shown (also when this build can't back up).
+  if (sync.decision === 'off') return <CloudStatusBlock />;
 
   const message =
     sync.decision === 'refused'
@@ -33,7 +36,19 @@ export function SyncAccountPanel() {
           ? SYNC_TEXT.blocked
           : null;
 
-  const prompt = sync.decision === 'offer_link' ? SYNC_TEXT.offerLink : sync.decision === 'offer_restore' ? SYNC_TEXT.offerRestore : null;
+  const prompt =
+    sync.decision === 'offer_link'
+      ? SYNC_TEXT.offerLink
+      : sync.decision === 'offer_restore'
+        ? SYNC_TEXT.offerRestore
+        : sync.decision === 'offer_merge'
+          ? SYNC_TEXT.offerMerge
+          : null;
+  const promptAction =
+    sync.decision === 'offer_restore' ? confirmRestore : sync.decision === 'offer_merge' ? confirmMerge : confirmLink;
+  const promptLabel = sync.decision === 'offer_restore' ? 'Restore' : sync.decision === 'offer_merge' ? 'Combine' : 'Back up';
+  const actionLabel =
+    sync.decision === 'offer_restore' ? 'Restore My Progress' : sync.decision === 'offer_merge' ? 'Combine Progress' : 'Back Up Now';
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -44,11 +59,24 @@ export function SyncAccountPanel() {
       setDismissed(sync.decision);
     }
   };
+  const runAction = () =>
+    run(async () => {
+      setAccountError(null);
+      try {
+        await promptAction();
+      } catch {
+        setAccountError("That didn't work. Your progress on this device is unchanged — please try again.");
+      }
+    });
 
   return (
     <>
+      <CloudStatusBlock />
       {message ? <Text style={styles.note}>{message}</Text> : null}
-      {sync.lastError && sync.decision === 'resume' ? <Text style={styles.error}>{sync.lastError}</Text> : null}
+      {prompt !== null ? (
+        // Stays available after "Not now" in the dialog.
+        <Button label={busy ? 'Working…' : actionLabel} onPress={runAction} disabled={busy} style={styles.button} />
+      ) : null}
       <Button
         label="Export my data"
         variant="secondary"
@@ -81,11 +109,11 @@ export function SyncAccountPanel() {
         title="Cloud Save"
         message={prompt ?? ''}
         cancelLabel="Not now"
-        confirmLabel={sync.decision === 'offer_restore' ? 'Restore' : 'Back up'}
+        confirmLabel={promptLabel}
         confirmVariant="primary"
         confirmDisabled={busy}
         onCancel={() => setDismissed(sync.decision)}
-        onConfirm={() => run(sync.decision === 'offer_restore' ? confirmRestore : confirmLink)}
+        onConfirm={runAction}
       />
     </>
   );

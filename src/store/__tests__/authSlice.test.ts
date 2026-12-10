@@ -862,3 +862,35 @@ test('TOKEN_REFRESHED after returning from background keeps the user signed in',
   assert.equal(h.get().authStatus, 'signed_in');
   assert.deepEqual(h.get().authUser, { id: 'u71', email: 'b@b.com' });
 });
+
+test('beginPasswordChange: a signed-in player opens the password screen; success confirms with a notice; signed out it does nothing', async (t) => {
+  t.mock.module(AUTH_PATH, {
+    exports: {
+      ...AUTH_DEFAULTS,
+      isAuthAvailable: () => true,
+      getSession: async () => ({ ok: true, data: null }),
+      onAuthStateChange: () => () => undefined,
+      signUp: async () => ({ ok: false, error: { reason: 'unknown', message: '' } }),
+      signIn: async () => ({ ok: true, data: { id: 'u42', email: 'hunter@test.local' } }),
+      signOut: async () => ({ ok: true, data: undefined }),
+      updatePassword: async () => ({ ok: true, data: undefined }),
+    },
+  });
+  const { createAuthSlice } = await freshSlice();
+  const h = makeHarness();
+  const slice = createAuthSlice(h.set as any, h.get as any, {} as any);
+  h.seed(slice);
+
+  h.set({ authStatus: 'signed_out', authUser: null });
+  slice.beginPasswordChange();
+  assert.equal(h.get().passwordRecoveryPending, false, 'signed out: nothing to change');
+
+  h.set({ authStatus: 'signed_in', authUser: { id: 'u42', email: 'hunter@test.local' } });
+  slice.beginPasswordChange();
+  assert.equal(h.get().passwordRecoveryPending, true);
+  const result = await slice.completePasswordRecovery('anotherStrongPassword');
+  assert.equal(result.ok, true);
+  assert.equal(h.get().passwordRecoveryPending, false);
+  assert.equal((h.get().authNotice as any)?.title, 'Password Updated');
+  assert.equal(h.get().authStatus, 'signed_in', 'still signed in');
+});

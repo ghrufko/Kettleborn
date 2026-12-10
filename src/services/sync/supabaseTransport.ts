@@ -27,7 +27,7 @@ export function createSupabaseTransport(): SyncTransport {
     async accountStatus() {
       const { data, error } = await client().rpc('sync_account_status' as never);
       if (error) throw new Error(`sync_account_status failed: ${error.message}`);
-      return data as unknown as { has_data: boolean };
+      return data as unknown as { has_data: boolean; has_baseline?: boolean; has_resets?: boolean };
     },
   };
 }

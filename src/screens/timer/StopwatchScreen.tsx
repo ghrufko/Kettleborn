@@ -73,6 +73,8 @@ export function StopwatchScreen({ navigation }: Props) {
   const lapMarksRef = useRef<number[]>([]);
   const [note, setNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [dialog, setDialog] = useState<'reset' | 'discard' | null>(null);
   const lastCountdownSecond = useRef<number | null>(null);
@@ -141,12 +143,18 @@ export function StopwatchScreen({ navigation }: Props) {
   };
 
   const save = async () => {
-    if (isSaving) return;
+    if (savingRef.current || isSaving) return;
+    savingRef.current = true;
     setIsSaving(true);
+    setSaveError(null);
     try {
       await saveStopwatchResult({ elapsedSeconds: elapsed, laps: lapMarksToSavedSeconds(lapMarks), note });
       setSaved(true);
+    } catch {
+      // One transaction: nothing was written, so saving again cannot create a duplicate.
+      setSaveError("Couldn't save this session. Nothing was recorded — try Save Session again.");
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -253,6 +261,7 @@ export function StopwatchScreen({ navigation }: Props) {
             </GlassCard>
             {hasLaps ? <LapList marks={lapMarks} /> : null}
             <Button label={isSaving ? 'Saving…' : 'Save Session'} onPress={save} disabled={isSaving} />
+            {saveError ? <Text style={styles.saveError}>{saveError}</Text> : null}
             <Button label="Discard" variant="destructive" onPress={() => setDialog('discard')} disabled={isSaving} />
           </>
         ) : clock.phase === 'countdown' ? null : (
@@ -337,6 +346,7 @@ function LapList({ marks }: { marks: number[] }) {
 }
 
 const styles = StyleSheet.create({
+  saveError: { fontFamily: fontFamily.bodyRegular, fontSize: fontSize.sm, color: colors.ember.base, textAlign: 'center' },
   container: {
     flex: 1,
   },

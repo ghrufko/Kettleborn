@@ -102,6 +102,8 @@ export interface AuthSlice {
   completePasswordRecovery: (newPassword: string) => Promise<AuthResult<void>>;
   /** Clears passwordRecoveryPending without changing the password — e.g. the user backs out of UpdatePasswordScreen. Does not sign out; the recovery session is still a real session. */
   cancelPasswordRecovery: () => void;
+  /** Opens UpdatePasswordScreen for a signed-in player who wants to change their password. No-op when signed out. */
+  beginPasswordChange: () => void;
   authSignUp: (email: string, password: string) => Promise<AuthResult<SignUpResult>>;
   authSignIn: (email: string, password: string) => Promise<AuthResult<AppAuthUser>>;
   authSignOut: () => Promise<AuthResult<void>>;
@@ -487,8 +489,24 @@ export interface AchievementSlice {
 
 /** Cloud Save P8: what the screens need to know about sync. */
 export interface SyncStatus {
-  /** 'off' = feature disabled or not configured; 'signed_out' = paused; otherwise the link decision (services/sync/linking.ts). */
-  decision: 'off' | 'signed_out' | 'resume' | 'other_account' | 'blocked' | 'offer_link' | 'auto_link' | 'offer_restore' | 'refused';
+  /**
+   * 'off' = feature disabled or not configured; 'signed_out' = paused;
+   * 'checking' = signed in, the account is being looked up — or the lookup failed (offline,
+   * server error, expired sign-in: see lastErrorKind) and is retried when sync is next requested;
+   * otherwise the link decision (services/sync/linking.ts).
+   */
+  decision:
+    | 'off'
+    | 'signed_out'
+    | 'checking'
+    | 'resume'
+    | 'other_account'
+    | 'blocked'
+    | 'offer_link'
+    | 'auto_link'
+    | 'offer_restore'
+    | 'offer_merge'
+    | 'refused';
   syncing: boolean;
   /** This install belongs to an account (D10) — e.g. a campaign reset then applies on all devices. */
   linked: boolean;
@@ -501,6 +519,10 @@ export interface SyncStatus {
   conflicts: Array<{ conflictUuid: string; entityType: string; entityKey: string; field: string | null; localValue: any; serverValue: any; detectedAt: string }>;
   notices: Array<{ id: number; kind: string; data: any; createdAt: string }>;
   lastError: string | null;
+  /** Account milestone: what kind of failure lastError is (offline / sign-in expired / server). */
+  lastErrorKind: 'offline' | 'auth' | 'server' | null;
+  /** Queued changes the server rejected; kept on this device, never dropped. */
+  quarantined: number;
 }
 
 export interface SyncSlice {
@@ -511,7 +533,11 @@ export interface SyncSlice {
   confirmLink: () => Promise<void>;
   /** "Restore your progress" — download the account onto this install that has no progress. */
   confirmRestore: () => Promise<void>;
+  /** Case B — "Combine": this device and the account both have progress that can be combined exactly. */
+  confirmMerge: () => Promise<void>;
   requestSync: () => void;
+  /** Runs a pass only when changes are waiting (cheap local check; used by the periodic and reconnect triggers). */
+  requestSyncIfPending: () => Promise<void>;
   /** Stops background sync passes (sign-out handles this itself; account deletion uses it). */
   stopSync: () => void;
   refreshSyncStatus: () => Promise<void>;

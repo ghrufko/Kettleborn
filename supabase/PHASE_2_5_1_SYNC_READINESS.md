@@ -35,7 +35,7 @@ database-guarantee work only.
 **Yes.** The uniqueness guarantee was genuinely absent — not merely
 undocumented. Added:
 
-**`supabase/migrations/20261010120000_workout_results_client_id_uniqueness.sql`**
+**`supabase/migrations_archive/20261010120000_workout_results_client_id_uniqueness.sql` (archived unapplied by decision D13, Phase 2.0.13 — never to be applied)**
 ```sql
 alter table public.workout_results
   add constraint workout_results_user_client_result_id_key
@@ -70,7 +70,7 @@ migration file was edited. This is a new, additive, forward-only file.
 
 ## 3. Files changed and why
 
-- **New:** `supabase/migrations/20261010120000_workout_results_client_id_uniqueness.sql`
+- **New:** `supabase/migrations_archive/20261010120000_workout_results_client_id_uniqueness.sql` (archived unapplied by decision D13, Phase 2.0.13 — never to be applied)
   — the constraint itself.
 - **New:** `supabase/tests/pglite/run_sync_readiness_checks.mjs` — 6
   targeted assertions (below).

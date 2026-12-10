@@ -8,12 +8,15 @@ import { colors, fontFamily, fontSize, spacing } from '../../theme';
 import { useResponsiveLayout } from '../../utils/useResponsiveLayout';
 import { SyncAccountPanel } from '../../components/sync/SyncAccountPanel';
 import { SYNC_TEXT } from '../../services/sync/syncMessages';
+import { CloudStatusBlock } from '../../components/sync/CloudStatusBlock';
+import { isSyncFeatureEnabled } from '../../services/sync/runtime';
 
 function AccountSection({ navigation }: { navigation: Props['navigation'] }) {
   const authStatus = useAppStore((state) => state.authStatus);
   const authUser = useAppStore((state) => state.authUser);
   const authError = useAppStore((state) => state.authError);
   const authSignOut = useAppStore((state) => state.authSignOut);
+  const beginPasswordChange = useAppStore((state) => state.beginPasswordChange);
   const sync = useAppStore((state) => state.sync);
   const [signOutWarningVisible, setSignOutWarningVisible] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -23,7 +26,7 @@ function AccountSection({ navigation }: { navigation: Props['navigation'] }) {
     return (
       <GlassCard style={styles.card}>
         <Text style={styles.sectionLabel}>Account</Text>
-        <Text style={styles.footnote}>Cloud accounts aren't available in this build.</Text>
+        <CloudStatusBlock />
       </GlassCard>
     );
   }
@@ -65,6 +68,8 @@ function AccountSection({ navigation }: { navigation: Props['navigation'] }) {
           <Text style={styles.accountEmail}>{authUser.email ?? authUser.id}</Text>
         </View>
         <SyncAccountPanel />
+        <Button label="Change Password" variant="secondary" onPress={beginPasswordChange} style={styles.accountButton} />
+        <Text style={styles.footnote}>Signing out keeps all progress on this device.</Text>
         <Button
           label={isSigningOut ? 'Signing Out…' : 'Sign Out'}
           variant="secondary"
@@ -99,8 +104,11 @@ function AccountSection({ navigation }: { navigation: Props['navigation'] }) {
   return (
     <GlassCard style={styles.card}>
       <Text style={styles.sectionLabel}>Account</Text>
+      <CloudStatusBlock />
       <Text style={styles.footnote}>
-        Sign in to start tracking leaderboard results. Your local training works the same either way.
+        {isSyncFeatureEnabled()
+          ? 'Sign in or create an account to back up your progress, use it on other devices and track leaderboard results.'
+          : 'Sign in to start tracking leaderboard results. Your local training works the same either way.'}
       </Text>
       {authError ? <Text style={styles.resetError}>{authError.message}</Text> : null}
       <Button label="Sign In" onPress={() => navigation.navigate('SignIn')} style={styles.accountButton} />

@@ -29,12 +29,14 @@ export interface PushOutcome {
   server_seq?: number;
   server_value?: unknown;
   error?: string;
+  /** For 'invalid': the PostgreSQL error code when the change's own data caused it (22xxx/23xxx/P0xxx). */
+  sqlstate?: string;
 }
 
 export interface SyncTransport {
   push(deviceUuid: string, items: PushItem[]): Promise<PushOutcome[]>;
   pull(cursor: number, limit: number): Promise<{ items: PulledItem[]; next_cursor: number }>;
-  accountStatus(): Promise<{ has_data: boolean }>;
+  accountStatus(): Promise<{ has_data: boolean; has_baseline?: boolean; has_resets?: boolean }>;
 }
 
 export interface SyncReport {
@@ -63,8 +65,11 @@ function toOutcome(o: PushOutcome): AckOutcome {
       return { status: 'stale', serverSeq: Number(o.server_seq), serverValue: o.server_value };
     case 'claimed_elsewhere':
       return { status: 'claimed_elsewhere', serverSeq: Number(o.server_seq), serverValue: o.server_value };
-    default:
-      return { status: 'invalid', error: o.error ?? 'rejected by the server' };
+    default: {
+      // Kept on the quarantined row (last_error) so a set-aside change can be diagnosed.
+      const error = o.error ?? 'rejected by the server';
+      return { status: 'invalid', error: o.sqlstate ? `${error} [SQLSTATE ${o.sqlstate}]` : error };
+    }
   }
 }
 
