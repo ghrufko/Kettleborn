@@ -3,7 +3,7 @@ import type { AppStore, SyncSlice, SyncStatus } from './types';
 import { getDatabase } from '../services/db';
 import { contentEngine } from '../../engines/content';
 import { LOCAL_USER_ID } from '../constants/localUser';
-import { syncOnce, SyncScheduler, type SyncTransport } from '../services/sync/engine';
+import { onHuntEnded, syncOnce, SyncScheduler, type SyncTransport } from '../services/sync/engine';
 import { enableAndSeed, enableForRestore, type QueueConnection } from '../services/sync/outbox';
 import { decideLink, type LinkDecision } from '../services/sync/linking';
 import { classifySyncError } from '../services/sync/cloudStatus';
@@ -44,6 +44,22 @@ export const createSyncSlice: StateCreator<AppStore, [], [], SyncSlice> = (set, 
   let authUserId: string | null = null;
 
   const patch = (p: Partial<SyncStatus>) => set((s) => ({ sync: { ...s.sync, ...p } }));
+
+  /**
+   * A pass skipped because a hunt was in progress (the hunt screen blocks sync, D5) is
+   * run as soon as the hunt ends — when its result is saved or the screen closes —
+   * instead of waiting for the next trigger.
+   */
+  let deferredForHunt = false;
+  onHuntEnded(() => {
+    if (!deferredForHunt || !scheduler) return;
+    deferredForHunt = false;
+    scheduler.request();
+  });
+
+  /** Foreground / focus / back-online often fire together: one pass for the burst. */
+  const SOON_MS = 400;
+  let soonTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Reloads every slice the sync can change (all read from SQLite). */
   const reloadLocalData = async () => {
@@ -136,6 +152,7 @@ export const createSyncSlice: StateCreator<AppStore, [], [], SyncSlice> = (set, 
           if (outcome instanceof Error) {
             patch({ lastError: outcome.message, lastErrorKind: classifySyncError(outcome.message) });
           } else {
+            if (outcome.skipped === 'hunt_active') deferredForHunt = true;
             patch({ lastError: null, lastErrorKind: null });
             if (outcome.pulled > 0 || outcome.pushed > 0) await reloadLocalData();
           }
@@ -236,6 +253,23 @@ export const createSyncSlice: StateCreator<AppStore, [], [], SyncSlice> = (set, 
 
     requestSync: () => {
       if (scheduler) scheduler.request();
+      else recheckIfUndecided();
+    },
+
+    requestSyncSoon: () => {
+      if (soonTimer) return;
+      soonTimer = setTimeout(() => {
+        soonTimer = null;
+        get().requestSync();
+      }, SOON_MS);
+      // Never keep a process alive on its own (Node); harmless where unref doesn't exist.
+      (soonTimer as { unref?: () => void }).unref?.();
+    },
+
+    pollSync: () => {
+      // The visible-app check: an idle linked install runs one pass (download + any waiting
+      // upload); a running pass, a failure backoff or an unlinked install means no request.
+      if (scheduler) scheduler.poll();
       else recheckIfUndecided();
     },
 

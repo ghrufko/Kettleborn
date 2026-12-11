@@ -1,10 +1,10 @@
-import { StateCreator } from 'zustand';
+import type { StateCreator } from 'zustand';
 import { CustomWorkoutRepository } from '../services';
 import { LOCAL_USER_ID } from '../constants/localUser';
-import { AppStore, CustomWorkoutSlice } from './types';
-import { CustomWorkout, CustomWorkoutExercise } from '../models';
+import type { AppStore, CustomWorkoutSlice } from './types';
+import type { CustomWorkout, CustomWorkoutExercise } from '../models';
 
-export const createCustomWorkoutSlice: StateCreator<AppStore, [], [], CustomWorkoutSlice> = (set) => ({
+export const createCustomWorkoutSlice: StateCreator<AppStore, [], [], CustomWorkoutSlice> = (set, get) => ({
   userCustomWorkouts: [],
 
   loadCustomWorkouts: async () => {
@@ -76,6 +76,7 @@ export const createCustomWorkoutSlice: StateCreator<AppStore, [], [], CustomWork
       exerciseBreakdown: exerciseBreakdown ?? null,
     };
     await CustomWorkoutRepository.saveResult(LOCAL_USER_ID, result);
+    get().requestSync?.(); // Cloud Save: back it up right away (a no-op unless linked and enabled)
     return result;
   },
 

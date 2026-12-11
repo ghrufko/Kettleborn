@@ -39,6 +39,7 @@ import {
 } from '../utils/extraExerciseStats';
 import { detectAllQualifyingMilestones } from '../utils/milestones';
 import { isCampaignComplete } from '../utils/campaignState';
+import { setHuntActive } from '../services/sync/engine';
 
 /** Thrown by completeHunt when it is called again while a completion is still being saved. Nothing is written. */
 export class HuntCompletionInProgressError extends Error {
@@ -538,7 +539,10 @@ export const createWorkoutSlice: StateCreator<AppStore, [], [], WorkoutSlice> = 
       // otherwise-successful Hunt completion.
     }
 
-    // Cloud Save: back it up soon (a no-op unless this install is linked and sync is enabled).
+    // Cloud Save: the hunt is over once its result is saved — even while the results
+    // screen still has the hunt screen mounted underneath — so sync no longer waits for
+    // it, and this result is backed up right away (a no-op unless linked and enabled).
+    setHuntActive(false);
     get().requestSync?.();
     return savedResult;
   }),

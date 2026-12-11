@@ -48,9 +48,21 @@ export interface SyncReport {
 }
 
 let huntActive = false;
-/** ActiveHuntScreen marks a hunt in progress; a sync then waits until it ends. */
+const huntEndedListeners = new Set<() => void>();
+/**
+ * ActiveHuntScreen marks a hunt in progress; a sync then waits until it ends.
+ * The hunt ends when its result is saved (completeHunt) or the screen closes,
+ * whichever comes first; listeners (syncSlice) then run any sync that waited.
+ */
 export function setHuntActive(active: boolean): void {
+  const ended = huntActive && !active;
   huntActive = active;
+  if (ended) for (const listener of [...huntEndedListeners]) listener();
+}
+/** Called each time a hunt stops being in progress. Returns an unsubscribe function. */
+export function onHuntEnded(listener: () => void): () => void {
+  huntEndedListeners.add(listener);
+  return () => huntEndedListeners.delete(listener);
 }
 export function isHuntActive(): boolean {
   return huntActive;
@@ -202,6 +214,16 @@ export class SyncScheduler {
       clearTimeout(this.timer);
       this.timer = null;
     }
+    void this.loop();
+  }
+
+  /**
+   * A periodic check (the visible-app poll): runs a pass only when idle. Unlike
+   * request(), it never cuts short a failure backoff, never queues a second pass
+   * behind a running one, and does nothing once stopped.
+   */
+  poll(): void {
+    if (this.stopped || this.running || this.timer) return;
     void this.loop();
   }
 

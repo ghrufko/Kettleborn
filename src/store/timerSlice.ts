@@ -1,11 +1,11 @@
-import { StateCreator } from 'zustand';
+import type { StateCreator } from 'zustand';
 import { TimerRepository } from '../services';
 import { LOCAL_USER_ID } from '../constants/localUser';
 import { APP_VERSION } from '../constants/version';
-import { AppStore, TimerSlice } from './types';
-import { TimerResult, TimerRound } from '../models';
+import type { AppStore, TimerSlice } from './types';
+import type { TimerResult, TimerRound } from '../models';
 
-export const createTimerSlice: StateCreator<AppStore, [], [], TimerSlice> = (set) => ({
+export const createTimerSlice: StateCreator<AppStore, [], [], TimerSlice> = (set, get) => ({
   userTimerPresets: [],
   lastTimerResult: null,
 
@@ -50,6 +50,7 @@ export const createTimerSlice: StateCreator<AppStore, [], [], TimerSlice> = (set
     };
     await TimerRepository.saveResult(result);
     set({ lastTimerResult: result });
+    get().requestSync?.(); // Cloud Save: back it up right away (a no-op unless linked and enabled)
     return result;
   },
 

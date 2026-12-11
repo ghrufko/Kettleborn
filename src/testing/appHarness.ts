@@ -43,6 +43,9 @@ const { createWorkoutSlice } = await import(new URL('../store/workoutSlice.ts', 
 const { createAchievementSlice } = await import(new URL('../store/achievementSlice.ts', import.meta.url).href);
 const { createSettingsSlice } = await import(new URL('../store/settingsSlice.ts', import.meta.url).href);
 const { createSyncSlice } = await import(new URL('../store/syncSlice.ts', import.meta.url).href);
+const { createTimerSlice } = await import(new URL('../store/timerSlice.ts', import.meta.url).href);
+const { createCustomWorkoutSlice } = await import(new URL('../store/customWorkoutSlice.ts', import.meta.url).href);
+const { createStopwatchSlice } = await import(new URL('../store/stopwatchSlice.ts', import.meta.url).href);
 export const { contentEngine } = await import(new URL('../../engines/content/index.ts', import.meta.url).href);
 export const Services = await import(new URL('../services/index.ts', import.meta.url).href);
 
@@ -86,6 +89,9 @@ export async function bootStore() {
     ...createProgressSlice(...api),
     ...createWorkoutSlice(...api),
     ...createAchievementSlice(...api),
+    ...createTimerSlice(...api),
+    ...createCustomWorkoutSlice(...api),
+    ...createStopwatchSlice(...api),
     ...createSyncSlice(...api),
   }));
   const s = store.getState();

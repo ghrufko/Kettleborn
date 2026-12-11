@@ -536,8 +536,12 @@ export interface SyncSlice {
   /** Case B — "Combine": this device and the account both have progress that can be combined exactly. */
   confirmMerge: () => Promise<void>;
   requestSync: () => void;
-  /** Runs a pass only when changes are waiting (cheap local check; used by the periodic and reconnect triggers). */
+  /** Runs a pass only when changes are waiting (cheap local check). The periodic trigger now uses pollSync. */
   requestSyncIfPending: () => Promise<void>;
+  /** Like requestSync, but calls within a short window (foreground + focus + online together) start one pass. */
+  requestSyncSoon: () => void;
+  /** The periodic check while the app is visible: one pass if linked and idle; respects backoff; never overlaps. */
+  pollSync: () => void;
   /** Stops background sync passes (sign-out handles this itself; account deletion uses it). */
   stopSync: () => void;
   refreshSyncStatus: () => Promise<void>;
